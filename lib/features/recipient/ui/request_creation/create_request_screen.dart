@@ -4,6 +4,7 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/dimensions.dart';
 import '../../../../core/constants/text_styles.dart';
 import '../../../../shared/widgets/common/custom_button.dart';
+import '../../../../shared/widgets/common/success_popup.dart';
 import '../../state/create_request_provider.dart';
 import 'steps/create_request_step_one.dart';
 import 'steps/create_request_step_two.dart';
@@ -18,6 +19,29 @@ class CreateRequestScreen extends ConsumerStatefulWidget {
 class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
 
+  // Shows the success popup after request submission
+  void _showSuccessPopup() {
+    SuccessPopup.show(
+      context: context,
+      title: 'Request Submitted!',
+      message: 'Your request has been submitted successfully and is now under review.',
+      additionalInfo: 'What Happens Next?\n\n'
+          '• Our team will verify your request details\n'
+          '• You all receive notifications about your request status\n'
+    '• Donors can view and contribute to your request',
+      buttonText: 'Back to Dashboard',
+      onButtonPressed: () {
+        // Close the popup
+        Navigator.of(context).pop();
+        // Close the create request screen and return to dashboard
+        Navigator.of(context).pop();
+      },
+      customIcon: Icons.check_circle_outline_rounded,
+      iconBackgroundColor: AppColors.success,
+      iconColor: Colors.white,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(createRequestProvider);
@@ -26,7 +50,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
     // Listen for errors
     ref.listen(createRequestProvider, (previous, next) {
       if (next.error != null && next.error != previous?.error) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        ScaffoldMessenger.  of(context).showSnackBar(
           SnackBar(
             content: Text(next.error!),
             backgroundColor: AppColors.error,
@@ -103,23 +127,21 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
                 onPressed: state.isLoading
                     ? null
                     : () async {
-                        if (_formKey.currentState!.validate()) {
-                          if (state.currentStep == 0) {
-                            notifier.nextStep();
-                          } else {
-                            final success = await notifier.submitRequest();
-                            if (success && mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Request submitted successfully!'),
-                                  backgroundColor: AppColors.success,
-                                ),
-                              );
-                              Navigator.of(context).pop();
-                            }
-                          }
-                        }
-                      },
+                  if (_formKey.currentState!.validate()) {
+                    if (state.currentStep == 0) {
+                      // Move to next step
+                      notifier.nextStep();
+                    } else {
+                      // Submit the request
+                      final success = await notifier.submitRequest();
+
+                      if (success && mounted) {
+                        // Show success popup
+                        _showSuccessPopup();
+                      }
+                    }
+                  }
+                },
                 backgroundColor: AppColors.backgroundDarkLeaf,
                 textColor: Colors.white,
                 height: 52,

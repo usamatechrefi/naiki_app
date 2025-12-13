@@ -415,5 +415,5 @@ class _ImagePickerComponentState extends State<ImagePickerComponent> {
         },
       ),
     );
-  }
+    }
 }

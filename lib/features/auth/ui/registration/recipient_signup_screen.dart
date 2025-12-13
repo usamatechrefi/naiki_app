@@ -1,5 +1,3 @@
-// features/auth/ui/registration_phone_screen.dart
-
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,6 +17,8 @@ import '../../../../shared/widgets/forms/image_picker_component.dart';
 import '../../../../shared/widgets/common/otp_verification_dialog.dart';
 import '../widgets/auth_layout.dart';
 import '../widgets/form_label.dart';
+import '../../state/auth_providers.dart';
+import '../../state/auth_notifier.dart';
 
 class RegistrationPhoneScreen extends ConsumerStatefulWidget {
   final String userType;
@@ -37,8 +37,8 @@ class _RegistrationPhoneScreenState extends ConsumerState<RegistrationPhoneScree
   final _formKey = GlobalKey<FormState>();
 
   final _fullNameController = TextEditingController();
+  final _emailController = TextEditingController();
   final _dateOfBirthController = TextEditingController();
-  // final _districtController = TextEditingController();
   final _phoneController = TextEditingController();
   final _cnicController = TextEditingController();
 
@@ -53,8 +53,8 @@ class _RegistrationPhoneScreenState extends ConsumerState<RegistrationPhoneScree
   @override
   void dispose() {
     _fullNameController.dispose();
+    _emailController.dispose();
     _dateOfBirthController.dispose();
-    // _districtController.dispose();
     _phoneController.dispose();
     _cnicController.dispose();
     super.dispose();
@@ -83,30 +83,54 @@ class _RegistrationPhoneScreenState extends ConsumerState<RegistrationPhoneScree
       return;
     }
 
-    // Proceed with OTP verification
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => OtpVerificationDialog(
-        phoneNumber: '+92 ${_phoneController.text}',
-        onVerified: () {
-          Navigator.of(context).pop(); // Close dialog
-          Navigator.of(context).pushNamedAndRemoveUntil(
-            '/dashboard',
-                (route) => false,
-          );
-        },
-        onResend: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('OTP resent successfully')),
-          );
-        },
-      ),
+    if (_cnicFrontImage == null || _cnicBackImage == null) return;
+
+    // Trigger Signup via Provider
+    ref.read(authNotifierProvider.notifier).signupRecipient(
+      fullName: _fullNameController.text.trim(),
+      email: _emailController.text.trim(),
+      phone: _phoneController.text.trim(),
+      cnic: _cnicController.text.trim(),
+      dob: _dateOfBirthController.text.trim(),
+      maritalStatus: _maritalStatus,
+      cnicFront: _cnicFrontImage!,
+      cnicBack: _cnicBackImage!,
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    // Listen for Auth State changes
+    ref.listen<AuthState>(authNotifierProvider, (previous, next) {
+      if (next.error != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(next.error!), backgroundColor: Colors.red),
+        );
+      } else if (next.signupResponse != null && next.signupResponse!.success) {
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => OtpVerificationDialog(
+            phoneNumber: '+92 ${_phoneController.text}',
+            onVerified: () {
+              Navigator.of(context).pop(); // Close dialog
+              Navigator.of(context).pushNamedAndRemoveUntil(
+                '/dashboard',
+                    (route) => false,
+              );
+            },
+            onResend: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('OTP resent successfully')),
+              );
+            },
+          ),
+        );
+      }
+    });
+
+    final authState = ref.watch(authNotifierProvider);
+
     return AuthLayout(
       title: 'Recipient Sign Up',
       subtitle: "We'll send you a verification code",
@@ -114,7 +138,7 @@ class _RegistrationPhoneScreenState extends ConsumerState<RegistrationPhoneScree
         key: _formKey,
         child: Column(
           children: [
-            // SIGN IN LINK - At top
+            // SIGN IN LINK
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -153,6 +177,20 @@ class _RegistrationPhoneScreenState extends ConsumerState<RegistrationPhoneScree
             ),
             const SizedBox(height: 20),
 
+            // EMAIL
+            const FormLabel(text: 'Email Address'),
+            TextInputField(
+              controller: _emailController,
+              hintText: 'Enter your email',
+              keyboardType: TextInputType.emailAddress,
+              validator: (val) {
+                if (val == null || val.isEmpty) return 'Email is required';
+                if (!val.contains('@')) return 'Invalid email';
+                return null;
+              },
+            ),
+            const SizedBox(height: 20),
+
             // DATE OF BIRTH
             const FormLabel(text: 'Date of Birth'),
             DateInputField(
@@ -173,15 +211,6 @@ class _RegistrationPhoneScreenState extends ConsumerState<RegistrationPhoneScree
               controller: _cnicController,
             ),
             const SizedBox(height: 20),
-
-            // DISTRICT
-            // const FormLabel(text: 'District'),
-            // TextInputField(
-            //   controller: _districtController,
-            //   hintText: 'Enter district',
-            //   validator: Validators.validateCity,
-            // ),
-            // const SizedBox(height: 20),
 
             // MARITAL STATUS
             const FormLabel(text: 'Marital Status'),
@@ -243,12 +272,13 @@ class _RegistrationPhoneScreenState extends ConsumerState<RegistrationPhoneScree
             SizedBox(
               width: MediaQuery.of(context).size.width * 0.85,
               child: CustomButton(
-                text: 'Sign Up',
-                onPressed: _handleNext,
+                text: authState.isLoading ? 'Signing Up...' : 'Sign Up',
+                onPressed: authState.isLoading ? () {} : _handleNext,
                 backgroundColor: AppColors.backgroundDarkLeaf,
                 textColor: AppColors.textOnWhite,
                 borderRadius: 25,
                 height: 56,
+                isLoading: authState.isLoading,
               ),
             ),
           ],

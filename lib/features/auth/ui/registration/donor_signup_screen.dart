@@ -16,6 +16,8 @@ import '../../../../shared/widgets/forms/text_input_field.dart';
 import '../../../../shared/widgets/common/otp_verification_dialog.dart';
 import '../widgets/auth_layout.dart';
 import '../widgets/form_label.dart';
+import '../../state/auth_providers.dart';
+import '../../state/auth_notifier.dart';
 
 class DonorSignupScreen extends ConsumerStatefulWidget {
   const DonorSignupScreen({Key? key}) : super(key: key);
@@ -70,31 +72,50 @@ class _DonorSignupScreenState extends ConsumerState<DonorSignupScreen> {
     final areImagesValid = _validateCnicImages();
 
     if (isFormValid && areImagesValid) {
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => OtpVerificationDialog(
-          phoneNumber: '+92 ${_phoneController.text}',
-          onVerified: () {
-            Navigator.of(context).pop(); // Close dialog
-            // Navigate to Donor Dashboard
-            Navigator.of(context).pushNamedAndRemoveUntil(
-              AppRoutes.donorDashboard,
-                  (route) => false,
-            );
-          },
-          onResend: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('OTP resent successfully')),
-            );
-          },
-        ),
+      // Trigger Signup via Provider
+      ref.read(authNotifierProvider.notifier).signupDonor(
+        fullName: _fullNameController.text.trim(),
+        email: _emailController.text.trim(),
+        phone: _phoneController.text.trim(),
+        cnic: _cnicController.text.trim(),
+        sourceOfIncome: _sourceOfIncomeController.text.trim(),
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    // Listen for Auth State changes
+    ref.listen<AuthState>(authNotifierProvider, (previous, next) {
+      if (next.error != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(next.error!), backgroundColor: Colors.red),
+        );
+      } else if (next.signupResponse != null && next.signupResponse!.success) {
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => OtpVerificationDialog(
+            phoneNumber: '+92 ${_phoneController.text}',
+            onVerified: () {
+              Navigator.of(context).pop(); // Close dialog
+              Navigator.of(context).pushNamedAndRemoveUntil(
+                AppRoutes.donorDashboard,
+                    (route) => false,
+              );
+            },
+            onResend: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('OTP resent successfully')),
+              );
+            },
+          ),
+        );
+      }
+    });
+
+    final authState = ref.watch(authNotifierProvider);
+
     return AuthLayout(
       title: 'Donor Sign Up',
       subtitle: "Join us to make a difference",
@@ -219,7 +240,7 @@ class _DonorSignupScreenState extends ConsumerState<DonorSignupScreen> {
                 });
               },
               errorText: _cnicFrontError,
-              style: ImagePickerStyle.standard,
+               style: ImagePickerStyle.standard,
             ),
 
             const SizedBox(height: 20),
@@ -248,12 +269,13 @@ class _DonorSignupScreenState extends ConsumerState<DonorSignupScreen> {
             SizedBox(
               width: MediaQuery.of(context).size.width * 0.85,
               child: CustomButton(
-                text: 'Sign Up',
-                onPressed: _handleSignUp,
+                text: authState.isLoading ? 'Signing Up...' : 'Sign Up',
+                onPressed: authState.isLoading ? () {} : _handleSignUp,
                 backgroundColor: AppColors.backgroundDarkLeaf,
                 textColor: AppColors.textOnWhite,
                 borderRadius: 25,
                 height: 56,
+                isLoading: authState.isLoading,
               ),
             ),
           ],

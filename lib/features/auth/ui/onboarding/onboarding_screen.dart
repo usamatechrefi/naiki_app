@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:naiki/features/auth/ui/onboarding/widgets/onboarding_page_widget.dart';
 import '../../../../core/constants/app_colors.dart';
@@ -26,7 +26,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       icon: Icons.verified_user_rounded,
       iconColor: AppColors.backgroundDarkLeaf,
       title: 'Give with Confidence',
-      description: 'Support verified women in need through our trusted platform with complete transparency and security',
+      description: 'Support ver  ified women in need through our trusted platform with complete transparency and security',
     ),
     const OnboardingPage(
       icon: Icons.favorite_rounded,

@@ -52,6 +52,7 @@ class CnicInputField extends StatelessWidget {
   final String? hintText;
   final FormFieldValidator<String>? validator;
   final EdgeInsetsGeometry? margin;
+  final bool enabled;
 
   const CnicInputField({
     Key? key,
@@ -60,6 +61,7 @@ class CnicInputField extends StatelessWidget {
     this.hintText = 'xxxxx-xxxxxxx-x',
     this.validator,
     this.margin,
+    this.enabled = true,
   }) : super(key: key);
 
   @override
@@ -85,6 +87,7 @@ class CnicInputField extends StatelessWidget {
           CnicInputFormatter(),
         ],
         validator: validator ?? Validators.validateCnic,
+        enabled: enabled,
       ),
     );
   }
