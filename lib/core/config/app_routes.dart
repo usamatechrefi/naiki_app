@@ -110,6 +110,7 @@ class AppRoutes {
 
         return MaterialPageRoute(
           builder: (_) => DonationAmountScreen(
+            requestId: args['requestId'] as String,
             recipientName: args['recipientName'] as String,
             recipientLocation: args['recipientLocation'] as String,
             requestTitle: args['requestTitle'] as String,

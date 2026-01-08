@@ -8,6 +8,9 @@ import '../widgets/custom_donor_bottom_nav_bar.dart';
 import 'browse_widgets/category_chip_widget.dart';
 import 'browse_widgets/search_bar_header.dart';
 import '../donation/donation_amount_screen.dart';
+import '../../state/browse_notifier.dart';
+import '../../../../data/models/donor/browse_requests_model.dart';
+import '../../../common/state/request_types_provider.dart';
 
 class BrowseWomenScreen extends ConsumerStatefulWidget {
   const BrowseWomenScreen({Key? key}) : super(key: key);
@@ -18,109 +21,37 @@ class BrowseWomenScreen extends ConsumerStatefulWidget {
 
 class _BrowseWomenScreenState extends ConsumerState<BrowseWomenScreen> {
   final TextEditingController _searchController = TextEditingController();
-  String _selectedCategory = 'All';
+  final ScrollController _scrollController = ScrollController();
 
-  final List<String> _categories = [
-    'All',
-    'Widow',
-    'Education',
-    'Business',
-    'Medical',
-    'Housing',
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _searchController.addListener(() {
+      ref.read(browseNotifierProvider.notifier).setSearchQuery(_searchController.text);
+    });
 
-  final List<Map<String, dynamic>> _allWomen = [
-    {
-      'name': 'Fatima Ahmed',
-      'location': 'Lahore',
-      'requestTitle': 'Need PKR 15,000 for school fee...',
-      'progress': 0.67,
-      'currentAmount': 10000,
-      'targetAmount': 15000,
-      'isVerified': true,
-      'category': 'Education',
-      'bankName': 'Meezan Bank Limited',
-      'accountNumber': 'PK34MEZN0000000123456789',
-    },
-    {
-      'name': 'Ayesha Khan',
-      'location': 'Karachi',
-      'requestTitle': 'Medical treatment required urgently...',
-      'progress': 0.30,
-      'currentAmount': 15000,
-      'targetAmount': 50000,
-      'isVerified': true,
-      'category': 'Medical',
-      'bankName': 'HBL',
-      'accountNumber': '1234-5678-9012-3456',
-    },
-    {
-      'name': 'Rania Malik',
-      'location': 'Islamabad',
-      'requestTitle': 'Small business startup support...',
-      'progress': 0.45,
-      'currentAmount': 13500,
-      'targetAmount': 30000,
-      'isVerified': true,
-      'category': 'Business',
-      'bankName': 'Bank Alfalah',
-      'accountNumber': 'PK12ALFH0000000987654321',
-    },
-    {
-      'name': 'Zainab Ali',
-      'location': 'Lahore',
-      'requestTitle': 'Housing rent support needed...',
-      'progress': 0.50,
-      'currentAmount': 6000,
-      'targetAmount': 12000,
-      'isVerified': true,
-      'category': 'Housing',
-      'bankName': 'MCB Bank Limited',
-      'accountNumber': 'PK98MCB000000011223344',
-    },
-    {
-      'name': 'Mariam Hassan',
-      'location': 'Multan',
-      'requestTitle': 'Need support for children education...',
-      'progress': 0.80,
-      'currentAmount': 16000,
-      'targetAmount': 20000,
-      'isVerified': true,
-      'category': 'Education',
-      'bankName': 'Allied Bank Limited',
-      'accountNumber': 'PK55ABL000000055667788',
-    },
-    {
-      'name': 'Saira Noor',
-      'location': 'Faisalabad',
-      'requestTitle': 'Emergency medical expenses needed...',
-      'progress': 0.20,
-      'currentAmount': 10000,
-      'targetAmount': 50000,
-      'isVerified': true,
-      'category': 'Medical',
-      'bankName': 'National Bank of Pakistan',
-      'accountNumber': 'PK22NBP000000099887766',
-    },
-  ];
+    _scrollController.addListener(() {
+      if (_scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 200) {
+        ref.read(browseNotifierProvider.notifier).loadMore();
+      }
+    });
+
+    // Fetch dynamic categories on init
+    Future.microtask(() => ref.read(requestTypesProvider.notifier).fetchRequestTypes());
+  }
 
   @override
   void dispose() {
     _searchController.dispose();
+    _scrollController.dispose();
     super.dispose();
-  }
-
-  List<Map<String, dynamic>> get _filteredWomen {
-    if (_selectedCategory == 'All') {
-      return _allWomen;
-    }
-    return _allWomen.where((woman) {
-      return woman['category'] == _selectedCategory;
-    }).toList();
   }
 
   @override
   Widget build(BuildContext context) {
+    final browseState = ref.watch(browseNotifierProvider);
+    final requestTypesState = ref.watch(requestTypesProvider);
+
     return Scaffold(
       backgroundColor: AppColors.backgroundLightOliveLighter,
       appBar: AppBar(
@@ -161,12 +92,11 @@ class _BrowseWomenScreenState extends ConsumerState<BrowseWomenScreen> {
           SearchBarHeader(
             controller: _searchController,
             onChanged: (value) {
-              // TODO: Implement search functionality
-              setState(() {});
+              // Notifier's search logic is handled via controller listener
             },
           ),
 
-          // Categories Section
+          // Dynamic Categories Section
           Container(
             color: AppColors.backgroundDarkLeaf,
             padding: const EdgeInsets.only(
@@ -179,20 +109,31 @@ class _BrowseWomenScreenState extends ConsumerState<BrowseWomenScreen> {
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppDimensions.paddingLG,
                 ),
-                itemCount: _categories.length,
+                itemCount: requestTypesState.items.length + 1, // +1 for "All"
                 itemBuilder: (context, index) {
-                  final category = _categories[index];
+                  if (index == 0) {
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 10),
+                      child: CategoryChipWidget(
+                        label: 'All',
+                        isSelected: browseState.requestTypeId == null,
+                        onTap: () {
+                          ref.read(browseNotifierProvider.notifier).setRequestType(null);
+                        },
+                      ),
+                    );
+                  }
+
+                  final category = requestTypesState.items[index - 1];
                   return Padding(
                     padding: EdgeInsets.only(
-                      right: index < _categories.length - 1 ? 10 : 0,
+                      right: index < requestTypesState.items.length ? 10 : 0,
                     ),
                     child: CategoryChipWidget(
-                      label: category,
-                      isSelected: _selectedCategory == category,
+                      label: category.label,
+                      isSelected: browseState.requestTypeId == category.id,
                       onTap: () {
-                        setState(() {
-                          _selectedCategory = category;
-                        });
+                        ref.read(browseNotifierProvider.notifier).setRequestType(category.id);
                       },
                     ),
                   );
@@ -203,46 +144,62 @@ class _BrowseWomenScreenState extends ConsumerState<BrowseWomenScreen> {
 
           // Women List Section
           Expanded(
-            child: _filteredWomen.isEmpty
-                ? _buildEmptyState()
-                : ListView.builder(
-                    padding: const EdgeInsets.all(AppDimensions.paddingLG),
-                    itemCount: _filteredWomen.length,
-                    itemBuilder: (context, index) {
-                      final woman = _filteredWomen[index];
-                      return Padding(
-                        padding: const EdgeInsets.only(
-                          bottom: AppDimensions.marginMD,
-                        ),
-                        child: RecipientCardWidget(
-                          name: woman['name'],
-                          location: woman['location'],
-                          requestTitle: woman['requestTitle'],
-                          progress: woman['progress'],
-                          currentAmount: woman['currentAmount'],
-                          targetAmount: woman['targetAmount'],
-                          isVerified: woman['isVerified'],
-                          bankName: woman['bankName'],
-                          accountNumber: woman['accountNumber'],
-                          onDonatePressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => DonationAmountScreen(
-                                  recipientName: woman['name'],
-                                  recipientLocation: woman['location'],
-                                  requestTitle: woman['requestTitle'],
-                                  targetAmount: woman['targetAmount'],
-                                  currentAmount: woman['currentAmount'],
-                                  isVerified: woman['isVerified'],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      );
-                    },
-                  ),
+            child: browseState.isLoading
+                ? const Center(child: CircularProgressIndicator(color: AppColors.backgroundDarkLeaf))
+                : browseState.error != null
+                    ? _buildErrorState(browseState.error!)
+                    : browseState.items.isEmpty
+                        ? _buildEmptyState()
+                        : RefreshIndicator(
+                            onRefresh: () => ref.read(browseNotifierProvider.notifier).fetchRequests(isRefresh: true),
+                            color: AppColors.backgroundDarkLeaf,
+                            child: ListView.builder(
+                              controller: _scrollController,
+                              padding: const EdgeInsets.all(AppDimensions.paddingLG),
+                              itemCount: browseState.items.length + (browseState.isLoadMoreLoading ? 1 : 0),
+                              itemBuilder: (context, index) {
+                                if (index == browseState.items.length) {
+                                  return const Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 20),
+                                    child: Center(child: CircularProgressIndicator(color: AppColors.backgroundDarkLeaf)),
+                                  );
+                                }
+
+                                final request = browseState.items[index];
+                                return Padding(
+                                  padding: const EdgeInsets.only(
+                                    bottom: AppDimensions.marginMD,
+                                  ),
+                                    child: RecipientCardWidget(
+                                      name: request.userFullName,
+                                      requestTitle: request.story,
+                                      progress: 0.0, // API doesn't return progress details yet
+                                      currentAmount: 0,
+                                      targetAmount: request.targetAmount.toInt(),
+                                    bankName: request.bankAccounts?.bankName,
+                                    accountNumber: request.bankAccounts?.accountNumber,
+                                    buttonText: 'Assign to Me',
+                                    isLoading: browseState.assigningId == request.id, // Handle loading state
+                                    onDonatePressed: () {
+                                      ref.read(browseNotifierProvider.notifier).assignRequest(
+                                        request.id,
+                                        onSuccess: (message) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(content: Text(message), backgroundColor: AppColors.success),
+                                          );
+                                        },
+                                        onError: (error) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(content: Text(error), backgroundColor: AppColors.error),
+                                          );
+                                        },
+                                      );
+                                    },
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
           ),
         ],
       ),
@@ -267,12 +224,46 @@ class _BrowseWomenScreenState extends ConsumerState<BrowseWomenScreen> {
           ),
           const SizedBox(height: AppDimensions.marginMD),
           Text(
-            'No women found in this category',
+            'No donation requests found',
             style: AppTextStyles.bodyMedium.copyWith(
               color: AppColors.textSecondary,
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildErrorState(String error) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppDimensions.paddingLG),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.error_outline, size: 48, color: AppColors.error),
+            const SizedBox(height: 16),
+            Text(
+              'Failed to load requests',
+              style: AppTextStyles.titleMedium.copyWith(color: AppColors.textBlack),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              error,
+              textAlign: TextAlign.center,
+              style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 24),
+            ElevatedButton(
+              onPressed: () => ref.read(browseNotifierProvider.notifier).fetchRequests(),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.backgroundDarkLeaf,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              ),
+              child: const Text('Retry', style: TextStyle(color: Colors.white)),
+            ),
+          ],
+        ),
       ),
     );
   }

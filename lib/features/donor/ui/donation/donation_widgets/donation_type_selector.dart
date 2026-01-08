@@ -47,7 +47,7 @@ class DonationTypeSelector extends StatelessWidget {
         crossAxisCount: 2,
         crossAxisSpacing: 10,
         mainAxisSpacing: 10,
-        childAspectRatio: 1.15,
+        childAspectRatio: 1.1, // Adjusted to 1.1 to provide sufficient height for multi-line text
       ),
       itemCount: donationTypes.length,
       itemBuilder: (context, index) {
@@ -187,13 +187,14 @@ class _DonationTypeCardState extends State<_DonationTypeCard>
               Text(
                 widget.label,
                 style: AppTextStyles.labelLarge.copyWith(
-                  color: widget.isSelected
-                      ? Colors.white
-                      : AppColors.textBlack,
+                  color: widget.isSelected ? Colors.white : AppColors.textBlack,
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
+                  height: 1.2, // Adjust line height slightly
                 ),
                 textAlign: TextAlign.center,
+                maxLines: 2, // Allow up to 2 lines
+                overflow: TextOverflow.ellipsis,
               ),
 
               const SizedBox(height: 3),
@@ -209,7 +210,7 @@ class _DonationTypeCardState extends State<_DonationTypeCard>
                   fontWeight: FontWeight.w500,
                 ),
                 textAlign: TextAlign.center,
-                maxLines: 1,
+                maxLines: 2, // Allow up to 2 lines
                 overflow: TextOverflow.ellipsis,
               ),
             ],

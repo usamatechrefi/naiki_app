@@ -27,7 +27,7 @@ class OtpInputBox extends StatelessWidget {
         color: AppColors.backgroundLightOliveLighter,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: AppColors.backgroundDarkLeaf.withOpacity(0.35),
+          color: AppColors.backgroundDarkLeaf,
           width: 1.2,
         ),
       ),

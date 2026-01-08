@@ -10,6 +10,9 @@ import '../../state/auth_providers.dart';
 import '../widgets/auth_layout.dart';
 import '../widgets/form_label.dart';
 
+// ROLE: UI (Smart Widget)
+// RESPONSIBILITY: Handles user login input and navigation.
+// LOGIC: Uses AuthNotifier for API calls. OTP and Navigation logic is handled here as UI side-effects.
 class SignInScreen extends ConsumerStatefulWidget {
   final String? userType; // 'donor' or 'recipient'
 
@@ -56,22 +59,25 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     // Get CNIC (remove dashes if any)
     final cnic = _cnicController.text.replaceAll('-', '').trim();
 
-    // Call login API
+    // TRIGGER: Call login method on notifier
     final authNotifier = ref.read(authNotifierProvider.notifier);
+    // PATTERN: Using async/await result for immediate UI feedback (Dialog/Navigation)
+    // This is valid when the action (Navigation) is strictly tied to the UI context.
     final success = await authNotifier.login(cnic: cnic);
 
     if (!mounted) return;
 
     if (success) {
       // Get login response data
-      final isOtpRequired = ref.read(isOtpRequiredProvider);
-      final otpCode = ref.read(otpCodeProvider);
+      final isOtpRequired = ref.read(isOtpRequiredForLoginProvider);
+      final otpCode = ref.read(loginOtpCodeProvider);
       final loginCnic = ref.read(loginCnicProvider);
 
       if (isOtpRequired) {
         // Show OTP verification dialog
         _showOtpDialog(
           cnic: loginCnic,
+          phoneNumber: ref.read(loginPhoneProvider),
           otpCode: otpCode, // Pass for testing/auto-fill
         );
       } else {
@@ -88,13 +94,15 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
 
   void _showOtpDialog({
     required String cnic,
+    required String phoneNumber,
     required String otpCode,
   }) {
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (context) => OtpVerificationDialog(
-        phoneNumber: 'CNIC: ${_formatCnic(cnic)}', // Show formatted CNIC
+        phoneNumber: phoneNumber.isNotEmpty ? phoneNumber : 'your registered phone number', // Show dynamic phone or fallback
+        cnic: cnic, // Passed the required CNIC
         onVerified: () {
           Navigator.of(context).pop(); // Close dialog
           _showSuccessMessage('OTP verified successfully!');
@@ -107,42 +115,49 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
 
           if (mounted) {
             if (success) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('OTP resent successfully'),
-                  backgroundColor: Colors.green,
-                ),
-              );
+              _showSuccessMessage('OTP resent successfully');
             } else {
               final error = ref.read(authErrorProvider);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(error ?? 'Failed to resend OTP'),
-                  backgroundColor: Colors.red,
-                ),
-              );
+              _showErrorMessage(error ?? 'Failed to resend OTP');
             }
           }
         },
         // Optional: Pass OTP for testing (remove in production)
-        // You can add this to your OtpVerificationDialog if it supports auto-fill
         // expectedOtp: otpCode,
       ),
     );
   }
 
   void _navigateToDashboard() {
-    // Navigate to appropriate dashboard based on user type
-    if (_selectedUserType == 'donor') {
+    // 1. Check strict role from API response first (Best Practice)
+    final userRole = ref.read(loggedInUserRoleProvider);
+
+    // 2. Navigate based on role
+    if (userRole == 'Donor') {
       Navigator.of(context).pushNamedAndRemoveUntil(
         AppRoutes.donorDashboard,
             (route) => false,
       );
-    } else {
+    } else if (userRole == 'Recipient') {
       Navigator.of(context).pushNamedAndRemoveUntil(
         AppRoutes.recipientDashboard,
             (route) => false,
       );
+    } else {
+      // 3. Fallback: If role is missing (signup flow might not have it yet inside this variable depending on flow),
+      // we fall back to the user selection passed to this screen.
+      // Ideally, signup response should also return role, or we trust the API Verification response.
+      if (_selectedUserType == 'donor') {
+        Navigator.of(context).pushNamedAndRemoveUntil(
+          AppRoutes.donorDashboard,
+              (route) => false,
+        );
+      } else {
+        Navigator.of(context).pushNamedAndRemoveUntil(
+          AppRoutes.recipientDashboard,
+              (route) => false,
+        );
+      }
     }
   }
 

@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/config/app_routes.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/dimensions.dart';
 import '../../../../core/constants/text_styles.dart';
+import '../../../../core/platform/app_storage.dart';
 import '../../../../shared/widgets/common/confirmation_dialog.dart';
+import '../../../auth/state/auth_session_provider.dart';
 
-class CustomDonorBottomNavBar extends StatelessWidget {
+class CustomDonorBottomNavBar extends ConsumerWidget {
   final int currentIndex;
   final Function(int) onTap;
 
@@ -15,7 +18,7 @@ class CustomDonorBottomNavBar extends StatelessWidget {
     required this.onTap,
   }) : super(key: key);
 
-  void _handleNavigation(BuildContext context, int index) {
+  void _handleNavigation(BuildContext context, WidgetRef ref, int index) {
     // Don't navigate if already on the same screen
     if (index == currentIndex) return;
 
@@ -32,12 +35,12 @@ class CustomDonorBottomNavBar extends StatelessWidget {
         Navigator.pushReplacementNamed(context, AppRoutes.browseWomen);
         break;
       case 2: // Logout
-        _handleLogout(context);
+        _handleLogout(context, ref);
         break;
     }
   }
 
-  Future<void> _handleLogout(BuildContext context) async {
+  Future<void> _handleLogout(BuildContext context, WidgetRef ref) async {
     final confirmed = await showConfirmationDialog(
       context,
       title: 'Logout',
@@ -47,6 +50,13 @@ class CustomDonorBottomNavBar extends StatelessWidget {
     );
 
     if (confirmed == true) {
+      // Clear user session
+      await AppStorage.clearUserSession();
+      
+      // Update auth session provider
+      final authSession = ref.read(authSessionProvider.notifier);
+      await authSession.logout();
+      
       // Clear navigation stack and go to Welcome Screen
       if (context.mounted) {
         Navigator.of(context).pushNamedAndRemoveUntil(
@@ -58,7 +68,7 @@ class CustomDonorBottomNavBar extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -72,7 +82,7 @@ class CustomDonorBottomNavBar extends StatelessWidget {
       ),
       child: BottomNavigationBar(
         currentIndex: currentIndex,
-        onTap: (index) => _handleNavigation(context, index),
+        onTap: (index) => _handleNavigation(context, ref, index),
         backgroundColor: Colors.white,
         selectedItemColor: AppColors.backgroundDarkLeaf,
         unselectedItemColor: AppColors.textSecondary.withOpacity(0.5),

@@ -58,6 +58,7 @@ class AppColors {
   static const Color backgroundLightOlive = Color(0xFFA5B890); // original
   static const Color backgroundLightOliveLighter = Color(0xFFB8C7A3); // lighter variant
   static const Color backgroundLightOliveLightest = Color(0xFFD0E0BC); // very light variant
+  static const Color primarySoft = Color(0x802F4517); // 50% opacity of backgroundDarkLeaf
 
 
   // Status Colors
@@ -65,6 +66,17 @@ class AppColors {
   static const Color warning = Color(0xFFFFC107);
   static const Color error = Color(0xFFF44336);
   static const Color info = Color(0xFF2196F3);
+
+  // Status Colors (Light / Backgrounds)
+  static const Color successLight = Color(0x334CAF50); // 20% opacity
+  static const Color warningLight = Color(0x33FFC107); // 20% opacity
+  static const Color errorLight = Color(0x33F44336); // 20% opacity
+  static const Color infoLight = Color(0x332196F3); // 20% opacity
+  static const Color neutralLight = Color(0x339CA896); // 20% opacity of authLightSage
+
+  // Shadows
+  static const Color shadowSoft = Color(0x14000000); // ~8% opacity
+  static const Color shadowMedium = Color(0x4D2F4517); // ~30% opacity of backgroundDarkLeaf
 
   // Gradient Colors
   static const List<Color> primaryGradient = [

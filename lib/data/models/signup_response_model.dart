@@ -1,6 +1,8 @@
-// Signup Response Model
-// Shared response structure for both Donor and Recipient signup
-// Used to parse API response from POST /api/register
+// lib/data/models/signup_response_model.dart
+
+/// Signup Response Model
+/// Shared response structure for both Donor and Recipient signup
+/// Used to parse API response from POST /api/register
 class SignupResponse {
   final bool success;
   final String message;
@@ -12,7 +14,7 @@ class SignupResponse {
     this.data,
   });
 
-  // Parse JSON response from API
+  /// Parse JSON response from API
   factory SignupResponse.fromJson(Map<String, dynamic> json) {
     return SignupResponse(
       success: json['success'] as bool,
@@ -23,7 +25,7 @@ class SignupResponse {
     );
   }
 
-  // Convert to JSON (useful for caching/testing)
+  /// Convert to JSON
   Map<String, dynamic> toJson() {
     return {
       'success': success,
@@ -50,28 +52,51 @@ class SignupResponse {
   }
 }
 
-// Nested data object containing userId
+/// Nested data object containing OTP verification details
 class SignupData {
-  final String userId;
+  final bool isOtpRequired;
+  final String cnic;
+  final String message; // OTP code
 
-  SignupData({required this.userId});
+  SignupData({
+    required this.isOtpRequired,
+    required this.cnic,
+    required this.message,
+  });
 
   factory SignupData.fromJson(Map<String, dynamic> json) {
     return SignupData(
-      userId: json['userId'] as String,
+      isOtpRequired: json['isOtpRequired'] as bool,
+      cnic: json['cnic'] as String,
+      message: json['message'] as String,
     );
   }
 
   Map<String, dynamic> toJson() {
     return {
-      'userId': userId,
+      'isOtpRequired': isOtpRequired,
+      'cnic': cnic,
+      'message': message,
     };
   }
 
-  SignupData copyWith({String? userId}) {
-    return SignupData(userId: userId ?? this.userId);
+  /// Get OTP code (alias for message field)
+  String get otpCode => message;
+
+  SignupData copyWith({
+    bool? isOtpRequired,
+    String? cnic,
+    String? message,
+  }) {
+    return SignupData(
+      isOtpRequired: isOtpRequired ?? this.isOtpRequired,
+      cnic: cnic ?? this.cnic,
+      message: message ?? this.message,
+    );
   }
 
   @override
-  String toString() => 'SignupData(userId: $userId)';
+  String toString() {
+    return 'SignupData(isOtpRequired: $isOtpRequired, cnic: $cnic, message: $message)';
+  }
 }

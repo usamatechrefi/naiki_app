@@ -132,6 +132,10 @@ class AuthLayout extends StatelessWidget {
                       topRight: Radius.circular(32),
                     ),
                     child: SingleChildScrollView(
+                      // Improved scroll physics to prevent rendering issues
+                      physics: const ClampingScrollPhysics(),
+                      // Dismiss keyboard when scrolling
+                      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                       // Add bottomPadding to ensure content isn't hidden behind home indicator
                       padding: EdgeInsets.fromLTRB(24, 40, 24, 32 + bottomPadding),
                       child: Column(

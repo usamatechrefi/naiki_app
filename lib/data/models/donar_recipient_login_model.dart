@@ -66,11 +66,13 @@ class DonorRecipientLoginResponse {
   final bool isOtpRequired;
   final String cnic;
   final String message; // OTP code or success message
+  final String? phone; // Optional phone number from backend
 
   const DonorRecipientLoginResponse({
     required this.isOtpRequired,
     required this.cnic,
     required this.message,
+    this.phone,
   });
 
   factory DonorRecipientLoginResponse.fromJson(Map<String, dynamic>? json) {
@@ -97,10 +99,15 @@ class DonorRecipientLoginResponse {
     final dynamic rawMessage = json['message'];
     final String message = (rawMessage is String ? rawMessage : rawMessage?.toString() ?? '').trim();
 
+    // Parse phone (hinted phone number from backend)
+    final dynamic rawPhone = json['phone'];
+    final String? phone = rawPhone != null ? (rawPhone is String ? rawPhone : rawPhone.toString()).trim() : null;
+
     return DonorRecipientLoginResponse(
       isOtpRequired: isOtpRequired,
       cnic: cnic,
       message: message,
+      phone: phone,
     );
   }
 
@@ -108,17 +115,20 @@ class DonorRecipientLoginResponse {
     'isOtpRequired': isOtpRequired,
     'cnic': cnic,
     'message': message,
+    if (phone != null) 'phone': phone,
   };
 
   DonorRecipientLoginResponse copyWith({
     bool? isOtpRequired,
     String? cnic,
     String? message,
+    String? phone,
   }) {
     return DonorRecipientLoginResponse(
       isOtpRequired: isOtpRequired ?? this.isOtpRequired,
       cnic: cnic ?? this.cnic,
       message: message ?? this.message,
+      phone: phone ?? this.phone,
     );
   }
 

@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:math' as math;
+import '../../../../core/config/app_routes.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/text_styles.dart';
+import '../../../../core/platform/app_storage.dart';
+import '../../state/auth_session_provider.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({Key? key}) : super(key: key);
@@ -23,7 +26,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   void initState() {
     super.initState();
     _setupAnimations();
-    _navigateToOnboarding();
+    _handleNavigation();
   }
 
   void _setupAnimations() {
@@ -63,11 +66,54 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     _animationController.forward();
   }
 
-  Future<void> _navigateToOnboarding() async {
+  Future<void> _handleNavigation() async {
+    // Wait for animations to complete
     await Future.delayed(const Duration(milliseconds: 3000));
-    if (mounted) {
-      Navigator.of(context).pushReplacementNamed('/onboarding');
+
+    if (!mounted) return;
+
+    // Load auth session
+    final authSession = ref.read(authSessionProvider);
+
+    // Check if user is logged in
+    final isLoggedIn = await AppStorage.isLoggedIn();
+    final userRole = await AppStorage.getUserRole();
+
+    if (isLoggedIn && userRole != null) {
+      // User is logged in - navigate to appropriate dashboard
+      _navigateToDashboard(userRole);
+    } else {
+      // User is not logged in - check onboarding status
+      final onboardingCompleted = await AppStorage.isOnboardingCompleted();
+
+      if (onboardingCompleted) {
+        // Onboarding completed - go to welcome/login
+        _navigateToWelcome();
+      } else {
+        // First launch - show onboarding
+        _navigateToOnboarding();
+      }
     }
+  }
+
+  void _navigateToDashboard(String userRole) {
+    if (!mounted) return;
+
+    final route = userRole.toLowerCase() == 'donor'
+        ? AppRoutes.donorDashboard
+        : AppRoutes.recipientDashboard;
+
+    Navigator.of(context).pushReplacementNamed(route);
+  }
+
+  void _navigateToWelcome() {
+    if (!mounted) return;
+    Navigator.of(context).pushReplacementNamed(AppRoutes.welcome);
+  }
+
+  void _navigateToOnboarding() {
+    if (!mounted) return;
+    Navigator.of(context).pushReplacementNamed('/onboarding');
   }
 
   @override

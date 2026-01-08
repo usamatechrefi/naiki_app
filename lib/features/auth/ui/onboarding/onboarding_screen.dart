@@ -4,6 +4,7 @@ import 'package:naiki/features/auth/ui/onboarding/widgets/onboarding_page_widget
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/dimensions.dart';
 import '../../../../core/constants/text_styles.dart';
+import '../../../../core/platform/app_storage.dart';
 import '../../../../shared/widgets/common/custom_button.dart';
 
 import 'dart:async';
@@ -106,8 +107,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     );
   }
 
-  void _navigateToWelcome() {
-    Navigator.of(context).pushReplacementNamed('/welcome');
+  Future<void> _navigateToWelcome() async {
+    // Mark onboarding as completed
+    await AppStorage.setOnboardingCompleted();
+    
+    if (mounted) {
+      Navigator.of(context).pushReplacementNamed('/welcome');
+    }
   }
 
   @override

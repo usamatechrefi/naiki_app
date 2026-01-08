@@ -113,6 +113,7 @@ class _VoiceRecorderComponentState extends State<VoiceRecorderComponent> with Ti
 
   void _resetState() {
     _audioPlayer.stop();
+    _audioPlayer.release(); // Fully release resources and clear source
     setState(() {
       _recordDuration = Duration.zero;
       _totalDuration = Duration.zero;
@@ -181,10 +182,11 @@ class _VoiceRecorderComponentState extends State<VoiceRecorderComponent> with Ti
   }
 
   Future<void> _deleteRecording() async {
+    _timer?.cancel();
+    _waveController.stop();
     await _audioPlayer.stop();
+    await _audioPlayer.release();
     widget.onDelete();
-    // State reset will be handled by didUpdateWidget when existingVoicePath becomes null
-    // But we can also reset locally to be snappy
     _resetState();
   }
 
@@ -227,37 +229,29 @@ class _VoiceRecorderComponentState extends State<VoiceRecorderComponent> with Ti
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(AppDimensions.paddingMD),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
         color: AppColors.surfaceVariant,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusLG),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: hasRecording
-              ? AppColors.success.withOpacity(0.5)
+              ? AppColors.success.withAlpha(128)
               : _isRecording
-              ? AppColors.error.withOpacity(0.5)
-              : AppColors.textTertiary.withOpacity(0.3),
-          width: 1.5,
+              ? AppColors.error.withAlpha(128)
+              : AppColors.backgroundDarkLeaf,
+          width: 1.0,
         ),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min, // Keep column compact
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Voice Message (Optional)',
-            style: AppTextStyles.labelLarge.copyWith(
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: AppDimensions.marginMD),
-
           if (_isRecording)
             _buildRecordingState()
           else if (hasRecording)
             _buildPlaybackState()
           else
-            _buildIdleState(),
+             _buildIdleState(),
         ],
       ),
     );
@@ -266,30 +260,43 @@ class _VoiceRecorderComponentState extends State<VoiceRecorderComponent> with Ti
   Widget _buildIdleState() {
     return InkWell(
       onTap: _startRecording,
-      borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: AppDimensions.paddingMD),
-        width: double.infinity,
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
-          border: Border.all(color: AppColors.textTertiary.withOpacity(0.2)),
-        ),
-        child: Column(
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
           children: [
             Container(
-              padding: const EdgeInsets.all(AppDimensions.paddingMD),
+              padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: AppColors.backgroundDarkLeaf.withOpacity(0.1),
+                color: AppColors.backgroundDarkLeaf.withAlpha(20),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.mic_rounded, color: AppColors.backgroundDarkLeaf, size: 32),
+              child: const Icon(Icons.mic_none_rounded, color: AppColors.backgroundDarkLeaf, size: 20),
             ),
-            const SizedBox(height: AppDimensions.marginSM),
-            Text(
-              'Tap to Record',
-              style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textPrimary),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Voice Message (Optional)',
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12,
+                    ),
+                  ),
+                  Text(
+                    'Tap to explain your situation',
+                    style: AppTextStyles.labelSmall.copyWith(
+                      color: AppColors.textSecondary,
+                      fontSize: 10,
+                    ),
+                  ),
+                ],
+              ),
             ),
+            const Icon(Icons.add_circle_outline, color: AppColors.backgroundDarkLeaf, size: 18),
           ],
         ),
       ),
@@ -305,7 +312,7 @@ class _VoiceRecorderComponentState extends State<VoiceRecorderComponent> with Ti
           Container(
             padding: const EdgeInsets.all(AppDimensions.paddingSM),
             decoration: BoxDecoration(
-              color: AppColors.error.withOpacity(0.1),
+              color: AppColors.error.withAlpha(26), // 0.1 opacity
               shape: BoxShape.circle,
             ),
             child: const Icon(Icons.mic, color: AppColors.error),
@@ -331,21 +338,30 @@ class _VoiceRecorderComponentState extends State<VoiceRecorderComponent> with Ti
               child: AnimatedBuilder(
                 animation: _waveController,
                 builder: (context, child) {
-                  return Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: List.generate(15, (index) {
-                      // Create a wave effect
-                      final value = sin((_waveController.value * 2 * pi) + (index * 0.5));
-                      final height = 10 + (value.abs() * 15);
-                      return Container(
-                        width: 3,
-                        height: height,
-                        decoration: BoxDecoration(
-                          color: AppColors.error.withOpacity(0.6),
-                          borderRadius: BorderRadius.circular(1.5),
-                        ),
+                  return LayoutBuilder(
+                    builder: (context, constraints) {
+                      // Calculate how many bars can fit (3px width + 4px spacing)
+                      int barCount = (constraints.maxWidth / 7).floor();
+                      // Constrain bar count between 3 and 15 for aesthetics
+                      barCount = barCount.clamp(3, 15);
+                      
+                      return Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: List.generate(barCount, (index) {
+                          // Create a wave effect
+                          final value = sin((_waveController.value * 2 * pi) + (index * 0.5));
+                          final height = 10 + (value.abs() * 15);
+                          return Container(
+                            width: 3,
+                            height: height,
+                            decoration: BoxDecoration(
+                            color: AppColors.error.withAlpha(153), // 0.6 opacity
+                              borderRadius: BorderRadius.circular(1.5),
+                            ),
+                          );
+                        }),
                       );
-                    }),
+                    },
                   );
                 },
               ),
@@ -376,10 +392,12 @@ class _VoiceRecorderComponentState extends State<VoiceRecorderComponent> with Ti
         children: [
           IconButton(
             onPressed: _togglePlay,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
             icon: Icon(
-              _isPlaying ? Icons.pause_circle_filled : Icons.play_circle_filled,
+              _isPlaying ? Icons.pause_circle_filled_rounded : Icons.play_circle_filled_rounded,
               color: AppColors.backgroundDarkLeaf,
-              size: 44,
+              size: 36,
             ),
           ),
           const SizedBox(width: AppDimensions.marginSM),
@@ -393,7 +411,7 @@ class _VoiceRecorderComponentState extends State<VoiceRecorderComponent> with Ti
                     overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
                     trackHeight: 4,
                     activeTrackColor: AppColors.backgroundDarkLeaf,
-                    inactiveTrackColor: AppColors.textTertiary.withOpacity(0.2),
+                    inactiveTrackColor: AppColors.textTertiary.withAlpha(51), // 0.2 opacity
                     thumbColor: AppColors.backgroundDarkLeaf,
                   ),
                   child: Slider(

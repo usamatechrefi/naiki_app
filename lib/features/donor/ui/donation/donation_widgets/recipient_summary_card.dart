@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../../core/constants/app_colors.dart';
 import '../../../../../core/constants/text_styles.dart';
 import '../../../../../core/constants/dimensions.dart';
+import '../../../../../shared/widgets/common/expandable_text.dart';
 
 /// Displays a summary card of the recipient at the top of donation screen
 class RecipientSummaryCard extends StatelessWidget {
@@ -14,7 +15,7 @@ class RecipientSummaryCard extends StatelessWidget {
   const RecipientSummaryCard({
     Key? key,
     required this.recipientName,
-    required this.recipientLocation,
+    this.recipientLocation = '',
     required this.requestTitle,
     this.isVerified = false,
     this.recipientImageUrl,
@@ -116,57 +117,10 @@ class RecipientSummaryCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        if (isVerified)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.success.withOpacity(0.2),
-                              borderRadius: BorderRadius.circular(AppDimensions.radiusSM),
-                              border: Border.all(
-                                color: AppColors.success.withOpacity(0.4),
-                                width: 1,
-                              ),
-                            ),
-                            child: Text(
-                              'VERIFIED',
-                              style: AppTextStyles.labelSmall.copyWith(
-                                color: Colors.white,
-                                fontSize: 9,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.5,
-                              ),
-                            ),
-                          ),
                       ],
                     ),
 
                     const SizedBox(height: 6),
-
-                    // Location
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.location_on,
-                          size: 14,
-                          color: Colors.white.withOpacity(0.7),
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            recipientLocation,
-                            style: AppTextStyles.labelSmall.copyWith(
-                              color: Colors.white.withOpacity(0.8),
-                              fontSize: 12,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
                   ],
                 ),
               ),
@@ -175,7 +129,7 @@ class RecipientSummaryCard extends StatelessWidget {
 
           const SizedBox(height: AppDimensions.marginMD),
 
-          // Request Title/Description
+          // Request Title/Description (Expandable)
           Container(
             padding: const EdgeInsets.all(AppDimensions.paddingMD - 2),
             decoration: BoxDecoration(
@@ -186,16 +140,16 @@ class RecipientSummaryCard extends StatelessWidget {
                 width: 1,
               ),
             ),
-            child: Text(
-              requestTitle,
+            child: ExpandableText(
+              text: requestTitle,
+              maxLines: 2,
               style: AppTextStyles.bodySmall.copyWith(
                 color: Colors.white.withOpacity(0.9),
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
                 height: 1.4,
               ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+              toggleColor: Colors.white, // Better visibility on dark background
             ),
           ),
         ],

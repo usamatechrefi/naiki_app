@@ -7,69 +7,16 @@ import '../../../../../core/utils/validators.dart';
 import '../../../../../shared/widgets/common/custom_text_field.dart';
 import '../../../../../shared/widgets/forms/custom_dropdown_field.dart';
 import '../../../state/create_request_provider.dart';
+import '../../../../common/state/bank_types_provider.dart';
 
 class CreateRequestStepTwo extends ConsumerWidget {
   const CreateRequestStepTwo({Key? key}) : super(key: key);
-
-  static const List<String> _bankList = [
-    // --- Commercial Banks ---
-    'Habib Bank Limited (HBL)',
-    'United Bank Limited (UBL)',
-    'MCB Bank Limited',
-    'National Bank of Pakistan (NBP)',
-    'Allied Bank Limited (ABL)',
-    'Bank Alfalah',
-    'Askari Bank',
-    'Faysal Bank Limited',
-    'Habib Metropolitan Bank',
-    'JS Bank',
-    'Bank Al Habib',
-    'The Bank of Punjab (BOP)',
-    'The Bank of Khyber (BOK)',
-    'Summit Bank',
-    'Sindh Bank',
-
-    // --- Islamic Banks ---
-    'Meezan Bank Limited',
-    'Dubai Islamic Bank Pakistan',
-    'BankIslami Pakistan',
-    'Faysal Islamic',
-    'MCB Islamic Bank',
-    'Al Baraka Bank Pakistan',
-    'Zarai Taraqiati Bank Limited (ZTBL)',
-
-    // --- Microfinance Banks ---
-    'Khushhali Microfinance Bank',
-    'U Microfinance Bank',
-    'Telenor Microfinance Bank (Easypaisa)',
-    'Mobilink Microfinance Bank (JazzCash)',
-    'Apna Microfinance Bank',
-    'FINCA Microfinance Bank',
-    'HBL Microfinance Bank',
-    'NRSP Microfinance Bank',
-    'First Women Bank Limited',
-    'LOLC Microfinance Bank',
-    'Pak Oman Microfinance Bank',
-    'Advans Microfinance Bank',
-
-    // --- Development & Specialized Banks ---
-    'Industrial Development Bank of Pakistan (IDBP)',
-    'Punjab Provincial Cooperative Bank',
-    'House Building Finance Corporation (HBFC)',
-
-    // --- Foreign Banks Operating in Pakistan ---
-    'Standard Chartered Bank Pakistan',
-    'Bank of China',
-    'Industrial and Commercial Bank of China (ICBC)',
-  ];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(createRequestProvider);
     final notifier = ref.read(createRequestProvider.notifier);
-
-    // Ensure the selected value exists in the list (prevents errors if list changes)
-    final selectedBank = _bankList.contains(state.bankName) ? state.bankName : null;
+    final bankTypesState = ref.watch(bankTypesProvider);
 
     return Container(
       width: double.infinity,
@@ -103,15 +50,27 @@ class CreateRequestStepTwo extends ConsumerWidget {
           _buildFieldLabel('Bank Selection *'),
           const SizedBox(height: AppDimensions.marginMD),
 
-          // Bank Dropdown
-          CustomDropdownField(
-            value: selectedBank,
-            items: _bankList,
-            hintText: 'Select Bank',
-            onChanged: notifier.setBankName,
-            backgroundColor: AppColors.surfaceVariant,
-            borderRadius: AppDimensions.radiusLG,
-            validator: (value) => Validators.validateRequired(value, fieldName: 'Bank'),
+          // Bank Dropdown (API-based)
+          Consumer(
+            builder: (context, ref, child) {
+              // Fetch data if not loaded
+              if (bankTypesState.items.isEmpty && !bankTypesState.isLoading && bankTypesState.error == null) {
+                Future.microtask(() => ref.read(bankTypesProvider.notifier).fetchBankTypes());
+              }
+
+              // Build dropdown items from API data
+              final dropdownItems = bankTypesState.items.map((item) => item.label).toList();
+
+              return CustomDropdownField(
+                value: state.bankName,
+                items: dropdownItems,
+                hintText: bankTypesState.isLoading ? 'Loading...' : 'Select Bank',
+                onChanged: notifier.setBankName,
+                backgroundColor: AppColors.surfaceVariant,
+                borderRadius: AppDimensions.radiusLG,
+                validator: (value) => Validators.validateRequired(value, fieldName: 'Bank'),
+              );
+            },
           ),
 
           const SizedBox(height: AppDimensions.marginLG),
@@ -127,8 +86,7 @@ class CreateRequestStepTwo extends ConsumerWidget {
             backgroundColor: AppColors.surfaceVariant,
             borderRadius: AppDimensions.radiusLG,
             textColor: AppColors.textBlack,
-            hintColor: AppColors.textSecondary.withOpacity(0.6),
-            borderColor: Colors.transparent,
+            hintColor: AppColors.textSecondary.withAlpha(153), // 0.6 opacity
             onChanged: notifier.setAccountNumber, // Using accountNumber field for this combined input
             validator: (value) {
               if (value == null || value.isEmpty) {
@@ -157,8 +115,7 @@ class CreateRequestStepTwo extends ConsumerWidget {
             backgroundColor: AppColors.surfaceVariant,
             borderRadius: AppDimensions.radiusLG,
             textColor: AppColors.textBlack,
-            hintColor: AppColors.textSecondary.withOpacity(0.6),
-            borderColor: Colors.transparent,
+            hintColor: AppColors.textSecondary.withAlpha(153), // 0.6 opacity
             onChanged: notifier.setAmount,
             validator: (value) => Validators.validateNumeric(value, fieldName: 'Amount'),
           ),
@@ -168,12 +125,28 @@ class CreateRequestStepTwo extends ConsumerWidget {
   }
 
   Widget _buildFieldLabel(String text) {
-    return Text(
-      text,
-      style: AppTextStyles.labelLarge.copyWith(
-        color: AppColors.textBlack,
-        fontSize: 14,
-        fontWeight: FontWeight.w600,
+    final bool isRequired = text.endsWith('*');
+    final String labelDisplay = isRequired ? text.substring(0, text.length - 1).trim() : text;
+
+    return RichText(
+      text: TextSpan(
+        text: labelDisplay,
+        style: AppTextStyles.labelLarge.copyWith(
+          color: AppColors.textBlack,
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+        ),
+        children: [
+          if (isRequired)
+            TextSpan(
+              text: ' *',
+              style: AppTextStyles.labelLarge.copyWith(
+                color: AppColors.error, // Red asterisk
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+        ],
       ),
     );
   }

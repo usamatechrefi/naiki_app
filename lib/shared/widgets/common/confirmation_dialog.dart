@@ -22,93 +22,118 @@ class ConfirmationDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Determine primary accent color based on brand identity
+    // For logout/destructive, we use the dark leaf theme to match branding
+    final Color primaryAccent = isDestructive 
+        ? AppColors.backgroundDarkLeaf 
+        : AppColors.backgroundDarkLeaf;
+    
+    final Color backgroundAccent = isDestructive
+        ? AppColors.backgroundLightOliveLightest
+        : AppColors.backgroundLightOliveLightest;
+
     return Dialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppDimensions.radiusXL),
-      ),
       elevation: 0,
       backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: AppDimensions.paddingXL),
       child: Container(
-        padding: const EdgeInsets.all(AppDimensions.paddingXL),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(AppDimensions.radiusXL),
+          borderRadius: BorderRadius.circular(28),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.1),
-              blurRadius: 20,
-              offset: const Offset(0, 10),
+              color: Colors.black.withOpacity(0.12),
+              blurRadius: 24,
+              offset: const Offset(0, 12),
             ),
           ],
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Icon
-            Container(
-              padding: const EdgeInsets.all(AppDimensions.paddingMD),
-              decoration: BoxDecoration(
-                color: isDestructive
-                    ? AppColors.error.withOpacity(0.1)
-                    : AppColors.backgroundDarkLeaf.withOpacity(0.1),
-                shape: BoxShape.circle,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppDimensions.paddingXL,
+                AppDimensions.paddingXL,
+                AppDimensions.paddingXL,
+                AppDimensions.paddingLG,
               ),
-              child: Icon(
-                isDestructive ? Icons.logout_rounded : Icons.info_outline_rounded,
-                color: isDestructive ? AppColors.error : AppColors.backgroundDarkLeaf,
-                size: 32,
-              ),
-            ),
-            const SizedBox(height: AppDimensions.marginLG),
-
-            // Title
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: AppTextStyles.headlineSmall.copyWith(
-                fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: AppDimensions.marginSM),
-
-            // Message
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: AppTextStyles.bodyMedium.copyWith(
-                color: AppColors.textSecondary,
-                height: 1.5,
-              ),
-            ),
-            const SizedBox(height: AppDimensions.marginXL),
-
-            // Buttons
-            Row(
-              children: [
-                // Cancel Button
-                Expanded(
-                  child: CustomButton(
-                    text: cancelText,
-                    onPressed: () => Navigator.of(context).pop(false),
-                    variant: ButtonVariant.text,
-                    textColor: AppColors.textSecondary,
-                    height: 48,
+              child: Column(
+                children: [
+                  // Branded Icon
+                  Container(
+                    width: 72,
+                    height: 72,
+                    decoration: BoxDecoration(
+                      color: backgroundAccent,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Center(
+                      child: Icon(
+                        isDestructive ? Icons.logout_rounded : Icons.info_outline_rounded,
+                        color: primaryAccent,
+                        size: 36,
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(width: AppDimensions.marginMD),
-
-                // Confirm Button
-                Expanded(
-                  child: CustomButton(
-                    text: confirmText,
-                    onPressed: () => Navigator.of(context).pop(true),
-                    variant: ButtonVariant.primary,
-                    backgroundColor: isDestructive ? AppColors.error : AppColors.backgroundDarkLeaf,
-                    height: 48,
+                  const SizedBox(height: AppDimensions.marginLG),
+        
+                  // Title
+                  Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: AppTextStyles.headlineSmall.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textBlack,
+                      fontSize: 22,
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: AppDimensions.marginMD),
+        
+                  // Message
+                  Text(
+                    message,
+                    textAlign: TextAlign.center,
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: AppColors.textSecondary,
+                      fontSize: 15,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: AppDimensions.marginXL),
+        
+                  // Modern Button Layout
+                  Row(
+                    children: [
+                      // Cancel Button
+                      Expanded(
+                        child: CustomButton(
+                          text: cancelText,
+                          onPressed: () => Navigator.of(context).pop(false),
+                          variant: ButtonVariant.text,
+                          height: 54,
+                          textColor: AppColors.textSecondary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(width: AppDimensions.marginMD),
+        
+                      // Confirm Button
+                      Expanded(
+                        child: CustomButton(
+                          text: confirmText,
+                          onPressed: () => Navigator.of(context).pop(true),
+                          variant: ButtonVariant.primary,
+                          height: 54,
+                          backgroundColor: primaryAccent,
+                          borderRadius: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -126,14 +151,31 @@ Future<bool?> showConfirmationDialog(
   String cancelText = 'Cancel',
   bool isDestructive = false,
 }) {
-  return showDialog<bool>(
+  return showGeneralDialog<bool>(
     context: context,
-    builder: (context) => ConfirmationDialog(
-      title: title,
-      message: message,
-      confirmText: confirmText,
-      cancelText: cancelText,
-      isDestructive: isDestructive,
-    ),
+    barrierDismissible: true,
+    barrierLabel: '',
+    transitionDuration: const Duration(milliseconds: 250),
+    pageBuilder: (context, anim1, anim2) {
+      return ConfirmationDialog(
+        title: title,
+        message: message,
+        confirmText: confirmText,
+        cancelText: cancelText,
+        isDestructive: isDestructive,
+      );
+    },
+    transitionBuilder: (context, anim1, anim2, child) {
+      return ScaleTransition(
+        scale: CurvedAnimation(
+          parent: anim1,
+          curve: Curves.easeOutBack,
+        ),
+        child: FadeTransition(
+          opacity: anim1,
+          child: child,
+        ),
+      );
+    },
   );
 }

@@ -70,30 +70,37 @@ class Validators {
 
   // Validates Pakistani phone number (10 digits after +92)
   // - Required field
-  // - Must be exactly 10 digits
+  // - Must be exactly 10 digits and start with '3' (Pakistan mobile format)
   static String? validatePhoneNumber(String? value) {
     if (value == null || value.isEmpty) {
       return 'Please enter phone number';
     }
     // Remove any non-digit characters for validation
     final digitsOnly = value.replaceAll(RegExp(r'\D'), '');
-    if (digitsOnly.length < 10) {
-      return 'Enter valid 10-digit number';
+    if (digitsOnly.length != 10) {
+      return 'Enter a valid 10-digit number';
+    }
+    // Pakistan mobile numbers start with 3
+    if (!digitsOnly.startsWith('3')) {
+      return 'Enter a valid Pakistan mobile number';
     }
     return null;
   }
 
   // Validates optional Pakistani phone number
   // - Optional field (can be empty)
-  // - If provided, must be exactly 10 digits
+  // - If provided, must be exactly 10 digits and start with '3'
   static String? validateOptionalPhoneNumber(String? value) {
     if (value == null || value.isEmpty) {
       return null; // Optional field, so null/empty is valid
     }
     // Remove any non-digit characters for validation
     final digitsOnly = value.replaceAll(RegExp(r'\D'), '');
-    if (digitsOnly.length < 10) {
-      return 'Enter valid 10-digit number';
+    if (digitsOnly.length != 10) {
+      return 'Enter a valid 10-digit number';
+    }
+    if (!digitsOnly.startsWith('3')) {
+      return 'Enter a valid Pakistan mobile number';
     }
     return null;
   }
@@ -239,7 +246,7 @@ class Validators {
   static String? validateImage(
       File? imageFile, {
         String? fieldName,
-        int? maxSizeInMB,
+        int maxSizeInMB = 2,
       }) {
     if (imageFile == null) {
       return 'Please upload ${fieldName ?? 'an image'}';

@@ -113,8 +113,8 @@ class _CustomAmountFieldState extends State<CustomAmountField> {
               fillColor: Colors.white,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
-                borderSide: BorderSide(
-                  color: AppColors.backgroundDarkLeaf.withOpacity(0.2),
+                borderSide: const BorderSide(
+                  color: AppColors.backgroundDarkLeaf,
                   width: 1,
                 ),
               ),
@@ -122,8 +122,8 @@ class _CustomAmountFieldState extends State<CustomAmountField> {
                 borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
                 borderSide: BorderSide(
                   color: _errorText != null
-                      ? AppColors.error.withOpacity(0.5)
-                      : AppColors.backgroundDarkLeaf.withOpacity(0.2),
+                      ? AppColors.error.withAlpha(128)
+                      : AppColors.backgroundDarkLeaf,
                   width: 1,
                 ),
               ),

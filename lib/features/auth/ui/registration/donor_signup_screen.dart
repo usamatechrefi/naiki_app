@@ -12,12 +12,14 @@ import '../../../../shared/widgets/common/custom_button.dart';
 import '../../../../shared/widgets/forms/image_picker_component.dart';
 import '../../../../shared/widgets/forms/phone_input_field.dart';
 import '../../../../shared/widgets/forms/cnic_input_field.dart';
-import '../../../../shared/widgets/forms/text_input_field.dart';
+import '../../../../shared/widgets/common/custom_text_field.dart';
+import '../../../../shared/widgets/forms/dropdown_input_field.dart';
 import '../../../../shared/widgets/common/otp_verification_dialog.dart';
 import '../widgets/auth_layout.dart';
 import '../widgets/form_label.dart';
 import '../../state/auth_providers.dart';
 import '../../state/auth_notifier.dart';
+import '../../../../features/common/state/sources_of_income_provider.dart';
 
 class DonorSignupScreen extends ConsumerStatefulWidget {
   const DonorSignupScreen({Key? key}) : super(key: key);
@@ -31,8 +33,6 @@ class _DonorSignupScreenState extends ConsumerState<DonorSignupScreen> {
 
   final _fullNameController = TextEditingController();
   final _emailController = TextEditingController();
-  /*final _countryController = TextEditingController();
-  final _cityController = TextEditingController();*/
   final _phoneController = TextEditingController();
   final _cnicController = TextEditingController();
   final _sourceOfIncomeController = TextEditingController();
@@ -40,47 +40,166 @@ class _DonorSignupScreenState extends ConsumerState<DonorSignupScreen> {
   // CNIC Images State
   File? _cnicFrontImage;
   File? _cnicBackImage;
+  File? _selfieImage;
   String? _cnicFrontError;
   String? _cnicBackError;
+  String? _selfieError;
 
   @override
   void dispose() {
     _fullNameController.dispose();
     _emailController.dispose();
-    /*_countryController.dispose();
-    _cityController.dispose();*/
     _phoneController.dispose();
     _cnicController.dispose();
     _sourceOfIncomeController.dispose();
     super.dispose();
   }
 
-  bool _validateCnicImages() {
+  bool _validateImages() {
     final frontError = Validators.validateImage(_cnicFrontImage, fieldName: 'CNIC Front');
     final backError = Validators.validateImage(_cnicBackImage, fieldName: 'CNIC Back');
+    final selfieError = Validators.validateImage(_selfieImage, fieldName: 'Selfie');
 
     setState(() {
       _cnicFrontError = frontError;
       _cnicBackError = backError;
+      _selfieError = selfieError;
     });
 
-    return frontError == null && backError == null;
+    return frontError == null && backError == null && selfieError == null;
   }
 
-  void _handleSignUp() {
+  void _handleSignUp() async {
     final isFormValid = _formKey.currentState?.validate() ?? false;
-    final areImagesValid = _validateCnicImages();
+    final areImagesValid = _validateImages();
 
     if (isFormValid && areImagesValid) {
       // Trigger Signup via Provider
-      ref.read(authNotifierProvider.notifier).signupDonor(
+      final success = await ref.read(authNotifierProvider.notifier).signupDonor(
         fullName: _fullNameController.text.trim(),
         email: _emailController.text.trim(),
         phone: _phoneController.text.trim(),
         cnic: _cnicController.text.trim(),
         sourceOfIncome: _sourceOfIncomeController.text.trim(),
+        cnicFront: _cnicFrontImage!,
+        cnicBack: _cnicBackImage!,
+        selfie: _selfieImage!,
+      );
+
+      if (!mounted) return;
+
+      if (success) {
+        // Check if OTP is required
+        final isOtpRequired = ref.read(isOtpRequiredForSignupProvider);
+
+        if (isOtpRequired) {
+          final otpCode = ref.read(signupOtpCodeProvider);
+          final cnic = ref.read(signupCnicProvider);
+
+          _showOtpDialog(
+            phoneNumber: '+92 ${_phoneController.text}',
+            cnic: cnic,
+            otpCode: otpCode,
+          );
+        } else {
+          // Direct signup success (no OTP required)
+          _navigateToDashboard();
+        }
+      }
+    }
+  }
+
+  void _showOtpDialog({
+    required String phoneNumber,
+    required String cnic,
+    required String otpCode,
+  }) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => OtpVerificationDialog(
+        phoneNumber: phoneNumber,
+        cnic: cnic, // Passed the required CNIC
+        onVerified: () {
+          Navigator.of(context).pop(); // Close dialog
+          _showSuccessMessage('Signup successful!');
+          _navigateToDashboard();
+        },
+        onResend: () async {
+          // Re-trigger signup to resend OTP
+          if (_cnicFrontImage == null || _cnicBackImage == null || _selfieImage == null) return;
+          
+          final success = await ref.read(authNotifierProvider.notifier).signupDonor(
+            fullName: _fullNameController.text.trim(),
+            email: _emailController.text.trim(),
+            phone: _phoneController.text.trim(),
+            cnic: _cnicController.text.trim(),
+            sourceOfIncome: _sourceOfIncomeController.text.trim(),
+            cnicFront: _cnicFrontImage!,
+            cnicBack: _cnicBackImage!,
+            selfie: _selfieImage!,
+          );
+
+          if (mounted) {
+            if (success) {
+              _showSuccessMessage('OTP resent successfully');
+            } else {
+              final error = ref.read(authErrorProvider);
+              _showErrorMessage(error ?? 'Failed to resend OTP');
+            }
+          }
+        },
+        // Optional: Pass OTP for testing (remove in production)
+        // expectedOtp: otpCode,
+      ),
+    );
+  }
+
+  void _navigateToDashboard() {
+    // 1. Check strict role from API response first (Best Practice)
+    final userRole = ref.read(loggedInUserRoleProvider);
+
+    // 2. Navigate based on role
+    if (userRole == 'Donor') {
+      Navigator.of(context).pushNamedAndRemoveUntil(
+        AppRoutes.donorDashboard,
+            (route) => false,
+      );
+    } else if (userRole == 'Recipient') {
+      Navigator.of(context).pushNamedAndRemoveUntil(
+        AppRoutes.recipientDashboard,
+            (route) => false,
+      );
+    } else {
+      // 3. Fallback: If role is still loading or missing (signup flow usually doesn't return role immediately until OTP verify,
+      // but here we are AFTER OTP verify), default to Donor route as safe fallback or error.
+      // Since this is Donor Signup screen, we can safely default to Donor Dashboard if API response is somehow ambiguous.
+      Navigator.of(context).pushNamedAndRemoveUntil(
+        AppRoutes.donorDashboard,
+            (route) => false,
       );
     }
+  }
+
+  void _showSuccessMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.green,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  void _showErrorMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.red,
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 4),
+      ),
+    );
   }
 
   @override
@@ -88,29 +207,7 @@ class _DonorSignupScreenState extends ConsumerState<DonorSignupScreen> {
     // Listen for Auth State changes
     ref.listen<AuthState>(authNotifierProvider, (previous, next) {
       if (next.error != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(next.error!), backgroundColor: Colors.red),
-        );
-      } else if (next.signupResponse != null && next.signupResponse!.success) {
-        showDialog(
-          context: context,
-          barrierDismissible: false,
-          builder: (context) => OtpVerificationDialog(
-            phoneNumber: '+92 ${_phoneController.text}',
-            onVerified: () {
-              Navigator.of(context).pop(); // Close dialog
-              Navigator.of(context).pushNamedAndRemoveUntil(
-                AppRoutes.donorDashboard,
-                    (route) => false,
-              );
-            },
-            onResend: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('OTP resent successfully')),
-              );
-            },
-          ),
-        );
+        _showErrorMessage(next.error!);
       }
     });
 
@@ -123,7 +220,7 @@ class _DonorSignupScreenState extends ConsumerState<DonorSignupScreen> {
         key: _formKey,
         child: Column(
           children: [
-            // SIGN IN LINK - Moved to top
+            // SIGN IN LINK
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -153,81 +250,92 @@ class _DonorSignupScreenState extends ConsumerState<DonorSignupScreen> {
 
             const SizedBox(height: 32),
 
-            // 1. FULL NAME
-            const FormLabel(text: 'Full Name'),
-            TextInputField(
+            // FULL NAME
+            const FormLabel(text: 'Full Name', isRequired: true),
+            CustomTextField(
               controller: _fullNameController,
               hintText: 'Enter your full name',
-              validator: (val) => val == null || val.isEmpty
-                  ? 'Name is required'
-                  : null,
+              validator: Validators.validateFullName,
+              textCapitalization: TextCapitalization.words,
             ),
             const SizedBox(height: 20),
 
-            // 2. EMAIL ADDRESS
-            const FormLabel(text: 'Email Address'),
-            TextInputField(
+            // EMAIL ADDRESS
+            const FormLabel(text: 'Email Address', isRequired: true),
+            CustomTextField(
               controller: _emailController,
               hintText: 'Enter your email',
               keyboardType: TextInputType.emailAddress,
               textCapitalization: TextCapitalization.none,
-              validator: (val) {
-                if (val == null || val.isEmpty) return 'Email is required';
-                if (!val.contains('@')) return 'Invalid email';
-                return null;
-              },
+              validator: Validators.validateEmail,
             ),
             const SizedBox(height: 20),
 
-            // 3. COUNTRY
-            // const FormLabel(text: 'Country'),
-            // TextInputField(
-            //   controller: _countryController,
-            //   hintText: 'Enter your country',
-            //   validator: (val) => val == null || val.isEmpty
-            //       ? 'Country is required'
-            //       : null,
-            // ),
-            // const SizedBox(height: 20),
-            //
-            // // 4. CITY
-            // const FormLabel(text: 'City'),
-            // TextInputField(
-            //   controller: _cityController,
-            //   hintText: 'Enter your city',
-            //   validator: (val) => val == null || val.isEmpty
-            //       ? 'City is required'
-            //       : null,
-            // ),
-            // const SizedBox(height: 20),
-
-            // 5. PHONE NUMBER
-            const FormLabel(text: 'Phone Number'),
+            // PHONE NUMBER
+            const FormLabel(text: 'Phone Number', isRequired: true),
             PhoneInputField(
               controller: _phoneController,
             ),
             const SizedBox(height: 20),
 
-            // 6. CNIC
-            const FormLabel(text: 'CNIC Number'),
+            // CNIC
+            const FormLabel(text: 'CNIC Number', isRequired: true),
             CnicInputField(
               controller: _cnicController,
             ),
             const SizedBox(height: 20),
 
-            // 7. SOURCE OF INCOME
-            const FormLabel(text: 'Source of Income'),
-            TextInputField(
-              controller: _sourceOfIncomeController,
-              hintText: 'e.g. Salary, Business',
-              validator: (val) => val == null || val.isEmpty
-                  ? 'Source of income is required'
-                  : null,
+            // SOURCE OF INCOME
+            const FormLabel(text: 'Source of Income', isRequired: true),
+            Consumer(
+              builder: (context, ref, child) {
+                final incomeState = ref.watch(sourcesOfIncomeProvider);
+
+                // Fetch data if not loaded
+                if (incomeState.items.isEmpty && !incomeState.isLoading && incomeState.error == null) {
+                  Future.microtask(() => ref.read(sourcesOfIncomeProvider.notifier).fetchSourcesOfIncome());
+                }
+
+                return DropdownInputField<int>(
+                   hintText: incomeState.isLoading ? 'Loading...' : 'Select Source of Income',
+                   items: incomeState.items.map((item) {
+                     return DropdownMenuItem<int>(
+                       value: item.id,
+                       child: Text(item.label),
+                     );
+                   }).toList(),
+                   onChanged: (value) {
+                     if (value != null) {
+                        _sourceOfIncomeController.text = value.toString();
+                     }
+                   },
+                   validator: (val) => Validators.validateRequired(val?.toString(), fieldName: 'Source of income'),
+                );
+              },
             ),
             const SizedBox(height: 20),
 
-            // CNIC FRONT IMAGE UPLOAD
-            const FormLabel(text: 'Upload CNIC Front *'),
+            // SELFIE IMAGE
+            const FormLabel(text: 'Upload Selfie', isRequired: true),
+            const SizedBox(height: AppDimensions.marginSM),
+
+            ImagePickerComponent(
+              label: 'Tap to upload Selfie',
+              selectedImage: _selfieImage,
+              onImageSelected: (file) {
+                setState(() {
+                  _selfieImage = file;
+                  _selfieError = null;
+                });
+              },
+              errorText: _selfieError,
+              style: ImagePickerStyle.standard,
+            ),
+
+            const SizedBox(height: 20),
+
+            // CNIC FRONT IMAGE
+            const FormLabel(text: 'Upload CNIC Front', isRequired: true),
             const SizedBox(height: AppDimensions.marginSM),
 
             ImagePickerComponent(
@@ -240,13 +348,13 @@ class _DonorSignupScreenState extends ConsumerState<DonorSignupScreen> {
                 });
               },
               errorText: _cnicFrontError,
-               style: ImagePickerStyle.standard,
+              style: ImagePickerStyle.standard,
             ),
 
             const SizedBox(height: 20),
 
-            // CNIC BACK IMAGE UPLOAD
-            const FormLabel(text: 'Upload CNIC Back *'),
+            // CNIC BACK IMAGE
+            const FormLabel(text: 'Upload CNIC Back', isRequired: true),
             const SizedBox(height: AppDimensions.marginSM),
 
             ImagePickerComponent(
@@ -262,15 +370,14 @@ class _DonorSignupScreenState extends ConsumerState<DonorSignupScreen> {
               style: ImagePickerStyle.standard,
             ),
 
-
             const SizedBox(height: 40),
 
-            // SIGN UP BUTTON - Fixed height and padding with reduced width
+            // SIGN UP BUTTON
             SizedBox(
               width: MediaQuery.of(context).size.width * 0.85,
               child: CustomButton(
                 text: authState.isLoading ? 'Signing Up...' : 'Sign Up',
-                onPressed: authState.isLoading ? () {} : _handleSignUp,
+                onPressed: authState.isLoading ? null : _handleSignUp,
                 backgroundColor: AppColors.backgroundDarkLeaf,
                 textColor: AppColors.textOnWhite,
                 borderRadius: 25,

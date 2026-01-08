@@ -122,8 +122,8 @@ class DateInputField extends StatelessWidget {
           DateInputFormatter(),
         ],
         validator: validator ?? Validators.validateDateOfBirth,
-        readOnly: false,
-        onTap: onTap,
+        readOnly: true,
+        onTap: onTap ?? () => _selectDate(context),
       ),
     );
   }

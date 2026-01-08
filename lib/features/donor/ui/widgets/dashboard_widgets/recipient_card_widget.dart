@@ -3,8 +3,9 @@ import '../../../../../core/constants/app_colors.dart';
 import '../../../../../core/constants/text_styles.dart';
 import '../../../../../core/constants/dimensions.dart';
 import '../../../../../shared/widgets/common/custom_button.dart';
+import '../../../../../shared/widgets/common/expandable_text.dart';
 
-class RecipientCardWidget extends StatelessWidget {
+class RecipientCardWidget extends StatefulWidget {
   final String name;
   final String location;
   final String requestTitle;
@@ -15,21 +16,30 @@ class RecipientCardWidget extends StatelessWidget {
   final VoidCallback onDonatePressed;
   final String? bankName;
   final String? accountNumber;
+  final String buttonText;
+  final bool isLoading;
 
   const RecipientCardWidget({
     Key? key,
     required this.name,
-    required this.location,
+    this.location = '',
     required this.requestTitle,
     required this.progress,
     required this.currentAmount,
     required this.targetAmount,
-    required this.isVerified,
+    this.isVerified = false,
     required this.onDonatePressed,
     this.bankName,
     this.accountNumber,
+    this.buttonText = 'Donate Now',
+    this.isLoading = false,
   }) : super(key: key);
 
+  @override
+  State<RecipientCardWidget> createState() => _RecipientCardWidgetState();
+}
+
+class _RecipientCardWidgetState extends State<RecipientCardWidget> {
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -78,7 +88,7 @@ class RecipientCardWidget extends StatelessWidget {
                         children: [
                           Flexible(
                             child: Text(
-                              name,
+                              widget.name,
                               style: AppTextStyles.titleMedium.copyWith(
                                 color: AppColors.textBlack,
                                 fontSize: 16,
@@ -87,52 +97,9 @@ class RecipientCardWidget extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          if (isVerified) ...[
-                            const SizedBox(width: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.success.withOpacity(0.15),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                'VERIFIED',
-                                style: AppTextStyles.labelSmall.copyWith(
-                                  color: AppColors.success,
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.5,
-                                ),
-                              ),
-                            ),
-                          ],
                         ],
                       ),
                       const SizedBox(height: 4),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.location_on,
-                            size: 13,
-                            color: AppColors.textSecondary,
-                          ),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              location,
-                              style: AppTextStyles.labelSmall.copyWith(
-                                color: AppColors.textSecondary,
-                                fontSize: 11,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
                     ],
                   ),
                 ),
@@ -141,16 +108,15 @@ class RecipientCardWidget extends StatelessWidget {
 
             const SizedBox(height: 14),
 
-            // Request Title
-            Text(
-              requestTitle,
+            // Request Title (Expandable Story/Description)
+            ExpandableText(
+              text: widget.requestTitle,
+              maxLines: 2,
               style: AppTextStyles.bodySmall.copyWith(
                 color: AppColors.textBlack,
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
               ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
             ),
 
             const SizedBox(height: 14),
@@ -169,7 +135,7 @@ class RecipientCardWidget extends StatelessWidget {
                 ),
                 Flexible(
                   child: Text(
-                    'PKR ${_formatAmount(currentAmount)}/${_formatAmount(targetAmount)}',
+                    'PKR ${_formatAmount(widget.currentAmount)}/${_formatAmount(widget.targetAmount)}',
                     style: AppTextStyles.labelSmall.copyWith(
                       color: AppColors.textSecondary,
                       fontSize: 11,
@@ -186,7 +152,7 @@ class RecipientCardWidget extends StatelessWidget {
             ClipRRect(
               borderRadius: BorderRadius.circular(6),
               child: LinearProgressIndicator(
-                value: progress,
+                value: widget.progress,
                 minHeight: 10,
                 backgroundColor: AppColors.backgroundDarkLeaf.withOpacity(0.15),
                 valueColor: const AlwaysStoppedAnimation<Color>(
@@ -199,7 +165,7 @@ class RecipientCardWidget extends StatelessWidget {
 
             // Amount Needed Text
             Text(
-              '${(progress * 100).toInt()}% funded • PKR ${_formatAmount((targetAmount - currentAmount))} needed',
+              '${(widget.progress * 100).toInt()}% funded • PKR ${_formatAmount((widget.targetAmount - widget.currentAmount))} needed',
               style: AppTextStyles.labelSmall.copyWith(
                 color: AppColors.textSecondary,
                 fontSize: 11,
@@ -209,7 +175,7 @@ class RecipientCardWidget extends StatelessWidget {
             ),
 
             // Banking Information Section
-            if (bankName != null && accountNumber != null) ...[
+            if (widget.bankName != null && widget.accountNumber != null) ...[
               const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.all(10),
@@ -233,7 +199,7 @@ class RecipientCardWidget extends StatelessWidget {
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                            bankName!,
+                            widget.bankName!,
                             style: AppTextStyles.labelSmall.copyWith(
                               color: AppColors.textBlack,
                               fontWeight: FontWeight.w600,
@@ -256,7 +222,7 @@ class RecipientCardWidget extends StatelessWidget {
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                            accountNumber!,
+                            widget.accountNumber!,
                             style: AppTextStyles.labelSmall.copyWith(
                               color: AppColors.textSecondary,
                               fontSize: 11,
@@ -277,8 +243,9 @@ class RecipientCardWidget extends StatelessWidget {
 
             // Donate Button
             CustomButton(
-              text: 'Donate Now',
-              onTap: onDonatePressed,
+              text: widget.buttonText,
+              onTap: widget.onDonatePressed,
+              isLoading: widget.isLoading,
               backgroundColor: AppColors.backgroundDarkLeaf,
               borderRadius: 21,
               height: 50,

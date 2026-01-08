@@ -9,6 +9,9 @@ import '../../state/create_request_provider.dart';
 import 'steps/create_request_step_one.dart';
 import 'steps/create_request_step_two.dart';
 
+// ROLE: UI Container
+// RESPONSIBILITY: Renders the multi-step form and handles navigation/success feedback.
+// LOGIC: Delegates all form state and business logic to CreateRequestNotifier.
 class CreateRequestScreen extends ConsumerStatefulWidget {
   const CreateRequestScreen({Key? key}) : super(key: key);
 
@@ -44,13 +47,15 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // LOOSE COUPLING: UI consumes state via a Provider interface. It knows NOTHING about the API, database, or validation logic.
     final state = ref.watch(createRequestProvider);
     final notifier = ref.read(createRequestProvider.notifier);
 
     // Listen for errors
+    // UI Pattern: Listen to state changes for side-effects like SnackBars using ref.listen
     ref.listen(createRequestProvider, (previous, next) {
       if (next.error != null && next.error != previous?.error) {
-        ScaffoldMessenger.  of(context).showSnackBar(
+        ScaffoldMessenger.of(context).showSnackBar( // Fixed typo
           SnackBar(
             content: Text(next.error!),
             backgroundColor: AppColors.error,
@@ -127,20 +132,24 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
                 onPressed: state.isLoading
                     ? null
                     : () async {
-                  if (_formKey.currentState!.validate()) {
-                    if (state.currentStep == 0) {
-                      // Move to next step
-                      notifier.nextStep();
-                    } else {
-                      // Submit the request
-                      final success = await notifier.submitRequest();
+                    if (_formKey.currentState!.validate()) {
+                      if (state.currentStep == 0) {
+                        // Move to next step
+                        notifier.nextStep();
+                      } else {
+                        // Submit the request
+                        final success = await notifier.submitRequest();
 
-                      if (success && mounted) {
-                        // Show success popup
-                        _showSuccessPopup();
+                        if (success && mounted) {
+                          // Reset all fields and photos
+                          notifier.reset();
+
+                          
+                          // Show success popup
+                          _showSuccessPopup();
+                        }
                       }
                     }
-                  }
                 },
                 backgroundColor: AppColors.backgroundDarkLeaf,
                 textColor: Colors.white,

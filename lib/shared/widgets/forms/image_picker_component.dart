@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:permission_handler/permission_handler.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/dimensions.dart';
 import '../../../../core/constants/text_styles.dart';
@@ -45,6 +46,36 @@ class _ImagePickerComponentState extends State<ImagePickerComponent> {
   bool _isPicking = false;
 
   Future<void> _pickImage(ImageSource source) async {
+    // 1. Permission Handling
+    if (source == ImageSource.camera) {
+      final status = await Permission.camera.request();
+      if (status.isPermanentlyDenied) {
+        if (mounted) openAppSettings();
+        return;
+      }
+      if (!status.isGranted) return;
+    } else {
+      // Gallery Permission
+      if (Platform.isAndroid) {
+        // Android 13+ (API 33+) uses READ_MEDIA_IMAGES
+        final status = await Permission.photos.request();
+        if (status.isDenied) {
+          // Fallback for older Android versions
+          final storageStatus = await Permission.storage.request();
+          if (!storageStatus.isGranted) return;
+        } else if (status.isPermanentlyDenied) {
+          if (mounted) openAppSettings();
+          return;
+        }
+      } else {
+        // iOS handles photo library permission internally via standard picker
+        // but we can be explicit if needed.
+        final status = await Permission.photos.request();
+        if (!status.isGranted && !status.isLimited) return;
+      }
+    }
+
+    // 2. Open Picker
     setState(() => _isPicking = true);
     try {
       if (widget.allowMultiple && source == ImageSource.gallery) {
@@ -54,9 +85,25 @@ class _ImagePickerComponentState extends State<ImagePickerComponent> {
           maxHeight: 1024,
         );
         if (pickedFiles.isNotEmpty) {
-          final files = pickedFiles.map((e) => File(e.path)).toList();
+          final List<File> validFiles = [];
+          for (var xFile in pickedFiles) {
+            final file = File(xFile.path);
+            final bytes = await file.length();
+            if (bytes <= 2 * 1024 * 1024) {
+              validFiles.add(file);
+            } else {
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Skipped "${xFile.name}": Exceeds 2 MB'),
+                    backgroundColor: AppColors.error,
+                  ),
+                );
+              }
+            }
+          }
           final currentImages = widget.selectedImages ?? [];
-          widget.onImagesSelected?.call([...currentImages, ...files]);
+          widget.onImagesSelected?.call([...currentImages, ...validFiles]);
         }
       } else {
         final XFile? pickedFile = await _picker.pickImage(
@@ -67,6 +114,21 @@ class _ImagePickerComponentState extends State<ImagePickerComponent> {
         );
         if (pickedFile != null) {
           final file = File(pickedFile.path);
+          
+          // Validate file size (Max 2MB)
+          final bytes = await file.length();
+          if (bytes > 2 * 1024 * 1024) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('File size exceeds 2 MB limit'),
+                  backgroundColor: AppColors.error,
+                ),
+              );
+            }
+            return;
+          }
+
           if (widget.allowMultiple) {
              final currentImages = widget.selectedImages ?? [];
              widget.onImagesSelected?.call([...currentImages, file]);
@@ -77,11 +139,13 @@ class _ImagePickerComponentState extends State<ImagePickerComponent> {
       }
     } catch (e) {
       debugPrint('Error picking image: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to pick image: $e'), backgroundColor: AppColors.error),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to pick image: $e'), backgroundColor: AppColors.error),
+        );
+      }
     } finally {
-      setState(() => _isPicking = false);
+      if (mounted) setState(() => _isPicking = false);
     }
   }
 
@@ -177,10 +241,8 @@ class _ImagePickerComponentState extends State<ImagePickerComponent> {
         border: Border.all(
           color: widget.errorText != null
               ? AppColors.error
-              : hasImage
-                  ? AppColors.success.withOpacity(0.5)
-                  : AppColors.textTertiary.withOpacity(0.3),
-          width: 1.5,
+              : AppColors.backgroundDarkLeaf,
+          width: 1.0,
         ),
       ),
       child: hasImage && widget.showPreview
@@ -227,6 +289,16 @@ class _ImagePickerComponentState extends State<ImagePickerComponent> {
               style: AppTextStyles.bodySmall.copyWith(
                 color: AppColors.textSecondary,
                 fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 4),
+            // UX Update: Clear info about file size and formats
+            Text(
+              'Max size: 2 MB • JPG, JPEG, PNG',
+              style: AppTextStyles.bodySmall.copyWith(
+                color: AppColors.textSecondary,
+                fontSize: 11,
               ),
             ),
           ],
@@ -294,72 +366,91 @@ class _ImagePickerComponentState extends State<ImagePickerComponent> {
 
     return InkWell(
       onTap: _isPicking ? null : _showSourceDialog,
-      borderRadius: BorderRadius.circular(AppDimensions.radiusLG),
+      borderRadius: BorderRadius.circular(12),
       child: Container(
-        padding: const EdgeInsets.all(AppDimensions.paddingLG),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: AppColors.surfaceVariant,
-          borderRadius: BorderRadius.circular(AppDimensions.radiusLG),
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: widget.errorText != null
                 ? AppColors.error
-                : hasImages
-                    ? AppColors.success.withOpacity(0.5)
-                    : AppColors.textTertiary.withOpacity(0.3),
-            width: 1.5,
+                : hasImages ? AppColors.success.withAlpha(128) : AppColors.backgroundDarkLeaf,
+            width: 1.0,
           ),
         ),
         child: Row(
           children: [
             Container(
-              width: 48,
-              height: 48,
+              width: 38,
+              height: 38,
               decoration: BoxDecoration(
-                color: AppColors.backgroundDarkLeaf.withOpacity(0.1),
+                color: (hasImages ? AppColors.success : AppColors.backgroundDarkLeaf).withAlpha(25),
                 shape: BoxShape.circle,
+                image: (hasImages && !widget.allowMultiple && widget.selectedImage != null)
+                   ? DecorationImage(image: FileImage(widget.selectedImage!), fit: BoxFit.cover)
+                   : null,
               ),
               child: _isPicking
                   ? const Center(
                       child: SizedBox(
-                        width: 24,
-                        height: 24,
+                        width: 18,
+                        height: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
                           valueColor: AlwaysStoppedAnimation<Color>(AppColors.backgroundDarkLeaf),
                         ),
                       ),
                     )
-                  : const Icon(Icons.photo_library_rounded, color: AppColors.backgroundDarkLeaf, size: 24),
+                  : ((hasImages && !widget.allowMultiple && widget.selectedImage != null) 
+                      ? null 
+                      : Icon(
+                          hasImages ? Icons.check_circle : Icons.photo_library_rounded, 
+                          color: hasImages ? AppColors.success : AppColors.backgroundDarkLeaf, 
+                          size: 20,
+                        )),
             ),
-            const SizedBox(width: AppDimensions.marginMD),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     hasImages
-                        ? '$count photo(s) selected'
+                        ? (widget.allowMultiple ? '$count photo(s) selected' : 'Document attached')
                         : widget.label,
-                    style: AppTextStyles.bodyMedium.copyWith(
+                    style: AppTextStyles.bodySmall.copyWith(
                       color: AppColors.textBlack,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Camera or Gallery',
-                    style: AppTextStyles.bodySmall.copyWith(
+                    hasImages ? 'Tap to change photo' : 'Camera or Gallery (Max 2MB)',
+                    style: AppTextStyles.labelSmall.copyWith(
                       color: AppColors.textSecondary,
-                      fontSize: 12,
+                      fontSize: 11,
                     ),
                   ),
                 ],
               ),
             ),
-            Icon(
-              hasImages ? Icons.check_circle : Icons.add,
-              color: hasImages ? AppColors.success : AppColors.backgroundDarkLeaf,
-            ),
+            if (hasImages && !widget.allowMultiple)
+               IconButton(
+                 icon: const Icon(Icons.close_rounded, color: AppColors.error, size: 20),
+                 padding: EdgeInsets.zero,
+                 constraints: const BoxConstraints(),
+                 onPressed: () {
+                   widget.onImageSelected?.call(null);
+                 },
+               )
+            else
+              Icon(
+                hasImages ? Icons.check_circle : Icons.add_circle_outline_rounded,
+                color: hasImages ? AppColors.success : AppColors.backgroundDarkLeaf,
+                size: 20,
+              ),
           ],
         ),
       ),

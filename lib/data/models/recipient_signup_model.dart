@@ -1,3 +1,5 @@
+import 'dart:io';
+
 /// Recipient Signup Request Model
 /// Maps to POST /api/register request body for userType: "Recipient"
 class RecipientSignupRequest {
@@ -9,8 +11,14 @@ class RecipientSignupRequest {
   final String dateOfBirth; // ISO 8601 format
   final int maritalStatusId;
   final int districtId;
-  final String cnicBackUrl;
-  final String cnicFrontUrl;
+  final File cnicBack;
+  final File cnicFront;
+  final File selfie;
+  
+  // Document Type IDs (fetched from API)
+  final int selfieTypeId;
+  final int cnicFrontTypeId;
+  final int cnicBackTypeId;
 
   RecipientSignupRequest({
     required this.fullName,
@@ -21,12 +29,16 @@ class RecipientSignupRequest {
     required this.dateOfBirth,
     required this.maritalStatusId,
     required this.districtId,
-    required this.cnicBackUrl,
-    required this.cnicFrontUrl,
+    required this.cnicBack,
+    required this.cnicFront,
+    required this.selfie,
+    required this.selfieTypeId,
+    required this.cnicFrontTypeId,
+    required this.cnicBackTypeId,
   });
 
-  /// Convert to JSON for API request
-  Map<String, dynamic> toJson() {
+  /// Convert to JSON - Not used for Multipart, but kept for logging/debug (files excluded/stringified)
+  Map<String, String> toMap() {
     return {
       'fullName': fullName,
       'cnic': cnic,
@@ -34,57 +46,13 @@ class RecipientSignupRequest {
       'userType': userType,
       'email': email,
       'dateOfBirth': dateOfBirth,
-      'maritalStatusId': maritalStatusId,
-      'districtId': districtId,
-      'cnicBackUrl': cnicBackUrl,
-      'cnicFrontUrl': cnicFrontUrl,
+      'maritalStatusId': maritalStatusId.toString(),
+      'districtId': districtId.toString(),
     };
-  }
-
-  /// Create from JSON (useful for testing/debugging)
-  factory RecipientSignupRequest.fromJson(Map<String, dynamic> json) {
-    return RecipientSignupRequest(
-      fullName: json['fullName'] as String,
-      cnic: json['cnic'] as String,
-      phone: json['phone'] as String,
-      userType: json['userType'] as String? ?? 'Recipient',
-      email: json['email'] as String,
-      dateOfBirth: json['dateOfBirth'] as String,
-      maritalStatusId: json['maritalStatusId'] as int,
-      districtId: json['districtId'] as int,
-      cnicBackUrl: json['cnicBackUrl'] as String,
-      cnicFrontUrl: json['cnicFrontUrl'] as String,
-    );
-  }
-
-  RecipientSignupRequest copyWith({
-    String? fullName,
-    String? cnic,
-    String? phone,
-    String? userType,
-    String? email,
-    String? dateOfBirth,
-    int? maritalStatusId,
-    int? districtId,
-    String? cnicBackUrl,
-    String? cnicFrontUrl,
-  }) {
-    return RecipientSignupRequest(
-      fullName: fullName ?? this.fullName,
-      cnic: cnic ?? this.cnic,
-      phone: phone ?? this.phone,
-      userType: userType ?? this.userType,
-      email: email ?? this.email,
-      dateOfBirth: dateOfBirth ?? this.dateOfBirth,
-      maritalStatusId: maritalStatusId ?? this.maritalStatusId,
-      districtId: districtId ?? this.districtId,
-      cnicBackUrl: cnicBackUrl ?? this.cnicBackUrl,
-      cnicFrontUrl: cnicFrontUrl ?? this.cnicFrontUrl,
-    );
   }
 
   @override
   String toString() {
-    return 'RecipientSignupRequest(fullName: $fullName, cnic: $cnic, phone: $phone, userType: $userType, email: $email, dateOfBirth: $dateOfBirth, maritalStatusId: $maritalStatusId, districtId: $districtId, cnicBackUrl: $cnicBackUrl, cnicFrontUrl: $cnicFrontUrl)';
+    return 'RecipientSignupRequest(fullName: $fullName, cnic: $cnic, phone: $phone, userType: $userType, email: $email, dateOfBirth: $dateOfBirth, maritalStatusId: $maritalStatusId, districtId: $districtId, cnicBack: ${cnicBack.path}, cnicFront: ${cnicFront.path}, selfie: ${selfie.path})';
   }
 }

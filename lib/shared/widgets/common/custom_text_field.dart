@@ -77,117 +77,117 @@ class _CustomTextFieldState extends State<CustomTextField> {
 
   @override
   Widget build(BuildContext context) {
-    return TextFormField(
-      controller: widget.controller,
-      focusNode: widget.focusNode,
-      keyboardType: widget.keyboardType,
-      obscureText: _obscureText,
-      enabled: widget.enabled,
-      maxLines: _obscureText ? 1 : widget.maxLines,
-      minLines: widget.minLines,
-      maxLength: widget.maxLength,
-      inputFormatters: widget.inputFormatters,
-      textInputAction: widget.textInputAction,
-      readOnly: widget.readOnly,
-      onTap: widget.onTap,
-      textCapitalization: widget.textCapitalization,
-      style: AppTextStyles.bodyMedium.copyWith(
-        color: widget.textColor ?? AppColors.textPrimary,
-        fontSize: 15,
-        fontWeight: FontWeight.w500,
-      ),
-      decoration: InputDecoration(
-        hintText: widget.hintText,
-        labelText: widget.labelText,
-        hintStyle: AppTextStyles.bodyMedium.copyWith(
-          color: widget.hintColor ?? AppColors.textTertiary,
-          fontSize: 14,
-          fontWeight: FontWeight.w400,
+    return RepaintBoundary(
+      child: TextFormField(
+        controller: widget.controller,
+        focusNode: widget.focusNode,
+        keyboardType: widget.keyboardType,
+        obscureText: _obscureText,
+        enabled: widget.enabled,
+        maxLines: _obscureText ? 1 : widget.maxLines,
+        minLines: widget.minLines,
+        maxLength: widget.maxLength,
+        inputFormatters: widget.inputFormatters,
+        textInputAction: widget.textInputAction,
+        readOnly: widget.readOnly,
+        onTap: widget.onTap,
+        textCapitalization: widget.textCapitalization,
+        style: AppTextStyles.bodyMedium.copyWith(
+          color: widget.textColor ?? AppColors.textPrimary,
+          fontSize: 15,
+          fontWeight: FontWeight.w500,
         ),
-        labelStyle: AppTextStyles.bodyMedium.copyWith(
-          color: widget.textColor ?? AppColors.textSecondary,
-          fontSize: 14,
-        ),
-        prefixIcon: widget.prefixIcon,
-        suffixIcon: widget.obscureText
-            ? IconButton(
-          icon: Icon(
-            _obscureText ? Icons.visibility_off : Icons.visibility,
-            color: widget.textColor?.withOpacity(0.6) ??
-                AppColors.textTertiary,
+        decoration: InputDecoration(
+          hintText: widget.hintText,
+          labelText: widget.labelText,
+          hintStyle: AppTextStyles.bodyMedium.copyWith(
+            color: widget.hintColor ?? AppColors.textTertiary,
+            fontSize: 14,
+            fontWeight: FontWeight.w400,
           ),
-          onPressed: () {
-            setState(() {
-              _obscureText = !_obscureText;
-            });
-          },
-        )
-            : widget.suffixIcon,
-        filled: true,
-        fillColor: widget.backgroundColor ?? AppColors.surface,
-        contentPadding: widget.contentPadding ??
-            EdgeInsets.symmetric(
-              horizontal: AppDimensions.paddingMD + 2,
-              vertical: widget.maxLines != null && widget.maxLines! > 1
-                  ? AppDimensions.paddingMD + 2
-                  : AppDimensions.paddingMD,
+          labelStyle: AppTextStyles.bodyMedium.copyWith(
+            color: widget.textColor ?? AppColors.textSecondary,
+            fontSize: 14,
+          ),
+          prefixIcon: widget.prefixIcon,
+          suffixIcon: widget.obscureText
+              ? IconButton(
+            icon: Icon(
+              _obscureText ? Icons.visibility_off : Icons.visibility,
+              color: widget.textColor?.withOpacity(0.6) ??
+                  AppColors.textTertiary,
             ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(
-            widget.borderRadius ?? AppDimensions.radiusMD,
+            onPressed: () {
+              setState(() {
+                _obscureText = !_obscureText;
+              });
+            },
+          )
+              : widget.suffixIcon,
+          filled: true,
+          fillColor: widget.backgroundColor ?? AppColors.surface,
+          contentPadding: widget.contentPadding ??
+              EdgeInsets.symmetric(
+                horizontal: AppDimensions.paddingMD + 2,
+                vertical: widget.maxLines != null && widget.maxLines! > 1
+                    ? AppDimensions.paddingMD + 2
+                    : AppDimensions.paddingMD,
+              ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(
+              widget.borderRadius ?? AppDimensions.radiusMD,
+            ),
+            borderSide: BorderSide(
+              color: widget.borderColor ?? AppColors.backgroundDarkLeaf,
+              width: 1,
+            ),
           ),
-          borderSide: BorderSide(
-            color: widget.borderColor ?? Colors.transparent,
-            width: 1,
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(
+              widget.borderRadius ?? AppDimensions.radiusMD,
+            ),
+            borderSide: BorderSide(
+              color: widget.borderColor ?? AppColors.backgroundDarkLeaf,
+              width: 1,
+            ),
           ),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(
-            widget.borderRadius ?? AppDimensions.radiusMD,
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(
+              widget.borderRadius ?? AppDimensions.radiusMD,
+            ),
+            borderSide: BorderSide(
+              color: widget.borderColor ?? AppColors.backgroundDarkLeaf,
+              width: 2,
+            ),
           ),
-          borderSide: BorderSide(
-            color: widget.borderColor ?? Colors.transparent,
-            width: 1,
+          errorBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(
+              widget.borderRadius ?? AppDimensions.radiusMD,
+            ),
+            borderSide: BorderSide(
+              color: AppColors.error.withAlpha(128), // 0.5 opacity
+              width: 1,
+            ),
           ),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(
-            widget.borderRadius ?? AppDimensions.radiusMD,
+          focusedErrorBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(
+              widget.borderRadius ?? AppDimensions.radiusMD,
+            ),
+            borderSide: const BorderSide(
+              color: AppColors.error,
+              width: 2,
+            ),
           ),
-          borderSide: BorderSide(
-            color: widget.borderColor != Colors.transparent
-                ? (widget.borderColor ?? AppColors.backgroundDarkLeaf)
-                : AppColors.backgroundDarkLeaf.withOpacity(0.4),
-            width: 2,
-          ),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(
-            widget.borderRadius ?? AppDimensions.radiusMD,
-          ),
-          borderSide: BorderSide(
-            color: AppColors.error.withOpacity(0.5),
-            width: 1,
-          ),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(
-            widget.borderRadius ?? AppDimensions.radiusMD,
-          ),
-          borderSide: const BorderSide(
+          errorStyle: AppTextStyles.labelSmall.copyWith(
             color: AppColors.error,
-            width: 2,
+            fontSize: 12,
           ),
+          counterText: widget.maxLength != null ? null : '',
         ),
-        errorStyle: AppTextStyles.labelSmall.copyWith(
-          color: AppColors.error,
-          fontSize: 12,
-        ),
-        counterText: widget.maxLength != null ? null : '',
+        validator: widget.validator,
+        onChanged: widget.onChanged,
+        onFieldSubmitted: widget.onSubmitted,
       ),
-      validator: widget.validator,
-      onChanged: widget.onChanged,
-      onFieldSubmitted: widget.onSubmitted,
     );
   }
 }
